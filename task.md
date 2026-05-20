@@ -3,19 +3,19 @@
 This document outlines the development tasks required to implement the Phone Accessories E-Commerce System, based on the functional architecture and database schema.
 
 ## Phase 1: Project Setup & Infrastructure
-- [ ] Initialize code repository and version control.
+- [x] Initialize code repository and version control.
 - [ ] Set up the database and execute `phone_accessories.sql` to create the initial schema.
-- [ ] Set up backend environment (`backend/app.py`, `backend/config.py`, establish database connections).
-- [ ] Ensure `requirements.txt` includes necessary dependencies (ORM, Web Framework, JWT, password hashing).
+- [x] Set up backend environment (`backend/app.py`, `backend/config.py`, establish database connections).
+- [x] Ensure `requirements.txt` includes necessary dependencies (ORM, Web Framework, JWT, password hashing).
 - [ ] Set up the frontend application boilerplate and routing.
 
 ## Phase 2: Backend API Development
 
 ### 2.1 User & Auth API (`users`, `addresses` tables)
-- [ ] Implement User Registration API (hash password, save to `users`).
-- [ ] Implement Login/Logout API (JWT/Session management, update `last_login`).
+- [x] Implement User Registration API (hash password, save to `users`).
+- [x] Implement Login/Logout API (JWT/Session management, update `last_login`).
 - [ ] Implement Password Reset/Forgot Password flow.
-- [ ] Implement User Profile management APIs (read/update details).
+- [x] Implement User Profile management APIs (read/update details).
 - [ ] Implement Address management APIs (CRUD on `addresses`, handle `is_default`).
 - [ ] Implement Admin APIs for User Management (promote to admin, disable/delete user, update `status_reason`, track `violation_count`).
 

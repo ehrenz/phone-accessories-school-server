@@ -133,6 +133,10 @@ CREATE TABLE IF NOT EXISTS `users` (
   `phone` VARCHAR(255),
   `role` VARCHAR(255) NOT NULL, -- customer, admin
   `status` VARCHAR(255),        -- active, disabled, deleted
-  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-, `updated_by` VARCHAR(36) REFERENCES `users`(`user_id`), last_login TIMESTAMP, status_reason VARCHAR(255), `violation_count` INTEGER DEFAULT 0);
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `updated_by` VARCHAR(36) REFERENCES `users`(`user_id`), 
+  `last_login` TIMESTAMP, 
+  `status_reason` VARCHAR(255), 
+  `violation_count` INTEGER DEFAULT 0
+  );
 
