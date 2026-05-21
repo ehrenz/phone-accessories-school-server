@@ -1,3 +1,4 @@
+SET FOREIGN_KEY_CHECKS = 0;
 
 CREATE TABLE IF NOT EXISTS `addresses` (
   `address_id` VARCHAR(36) PRIMARY KEY,
@@ -139,4 +140,18 @@ CREATE TABLE IF NOT EXISTS `users` (
   `status_reason` VARCHAR(255), 
   `violation_count` INTEGER DEFAULT 0
   );
+
+set foreign_key_checks = 1;
+
+create or replace view `view_user_profile` as
+select 
+  u.user_id, 
+  u.email, 
+  u.full_name, 
+  u.phone, 
+  u.role, 
+  u.status, 
+  u.created_at,
+from `users` u;
+
 

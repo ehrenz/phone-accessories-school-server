@@ -19,8 +19,7 @@ def get_profile():
         with connection.cursor() as cursor:
             # Fetch user profile information from the database
             fetch_profile_sql = """
-                SELECT email, full_name, phone, role, status, created_at
-                FROM users
+                SELECT * from `view_user_profile`
                 WHERE user_id = %s
             """
             cursor.execute(fetch_profile_sql, (user_id,))
