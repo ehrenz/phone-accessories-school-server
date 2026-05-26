@@ -1,98 +1,63 @@
-# Phone Accessories E-Commerce System - Task List
+# Phone Accessories E-Commerce System - Task List (Pure PHP & SQLite Pivot)
 
-This document outlines the development tasks required to implement the Phone Accessories E-Commerce System, based on the functional architecture and database schema.
+This document outlines the development tasks required to implement the Phone Accessories E-Commerce System, utilizing a 100% Native/Pure PHP stack for both frontend rendering and backend logic.
 
-## Phase 1: Project Setup & Infrastructure
-- [x] Initialize code repository and version control.
-- [ ] Set up the database and execute `phone_accessories.sql` to create the initial schema.
-- [x] Set up backend environment (`backend/app.py`, `backend/config.py`, establish database connections).
-- [x] Ensure `requirements.txt` includes necessary dependencies (ORM, Web Framework, JWT, password hashing).
-- [ ] Set up the frontend application boilerplate and routing.
+## Phase 1: Project Architecture & Core Setup
+- [ ] Initialize vanilla PHP directory structure (e.g., `public/`, `includes/`, `config/`, `assets/`, `database/`).
+- [ ] Secure the `database/` directory by creating a `.htaccess` file containing `Deny from all` to strictly block unauthorized direct URL downloads of `database.sqlite`.
+- [ ] Establish ID strategy: Use sequential IDs (`INTEGER PRIMARY KEY AUTOINCREMENT`) or implement a PHP UUID generator helper (36-char string) since SQLite lacks native UUIDs.
+- [ ] Define initial SQLite schemas, mandating a `CHECK(quantity >= 0)` constraint on the `inventory` table to prevent negative stock numbers since SQLite lacks a native `UNSIGNED` attribute.
+- [ ] Set up `config/database.php` to establish a secure PDO connection to `database/database.sqlite`. Ensure `PRAGMA foreign_keys = ON;` is executed immediately after connection to enforce cascading deletes and relational integrity.
+- [ ] Implement a basic front-controller (`index.php`) or file-based routing system.
+- [ ] Configure secure PHP session management (`session_start()`).
+- [ ] Create shared UI layout templates (`header.php`, `footer.php`, `admin_layout.php`).
+- [ ] Build core security utilities: Create a global sanitization helper function (e.g., `e()` utilizing `htmlspecialchars()`) for early XSS mitigation, alongside CSRF token generation.
 
-## Phase 2: Backend API Development
+## Phase 2: User Authentication & Profile (Frontend)
+- [ ] Build `register.php` (Validate input, insert to `users`, handle `password_hash()`).
+- [ ] Build `login.php` & `logout.php` (Verify `password_verify()`, set secure session variables).
+- [ ] Build Forgot & Reset Password flows (Temporary token generation, email stub, update logic).
+- [ ] Build `profile.php` (Read user data from session/DB).
+- [ ] Implement Edit Profile functionality (Secure `UPDATE` via PDO).
+- [ ] Implement Change Password feature.
 
-### 2.1 User & Auth API (`users`, `addresses` tables)
-- [x] Implement User Registration API (hash password, save to `users`).
-- [x] Implement Login/Logout API (JWT/Session management, update `last_login`).
-- [ ] Implement Password Reset/Forgot Password flow.
-- [x] Implement User Profile management APIs (read/update details).
-- [ ] Implement Address management APIs (CRUD on `addresses`, handle `is_default`).
-- [ ] Implement Admin APIs for User Management (promote to admin, disable/delete user, update `status_reason`, track `violation_count`).
+## Phase 3: Admin Side - Core Management (Backend)
+- [ ] Setup Admin authentication middleware/check (restrict access if `$_SESSION['role'] !== 'admin'`).
+- [ ] Build Admin Dashboard layout & navigation.
+- [ ] Build Category Management (CRUD UI & PDO queries for `categories`).
+- [ ] Build Product Management (Add, Edit, Delete, View `products`).
+- [ ] Implement Image Upload logic (Handle `$_FILES`, move to local folder, insert reference to `product_images`).
+- [ ] Build Product Attributes Management.
+- [ ] Build Inventory Management (Track stock levels, manual updates).
+- [ ] Implement Low Stock Alerts logic and dashboard view.
+- [ ] Build User Management (View customers, edit status, disable/delete).
 
-### 2.2 Product & Inventory API (`products`, `categories`, `product_images`, `product_attributes`, `inventory`)
-- [ ] Implement Category APIs (CRUD, nested parent/child categories, slug generation).
-- [ ] Implement Product APIs (CRUD, handle `slug`, `status`, base price).
-- [ ] Implement Product Browsing APIs (List with pagination, Search by name/description, Filter by categories, Sort).
-- [ ] Implement Product Images API (Upload, mark `is_primary`, sorting).
-- [ ] Implement Product Attributes API (Add/update/remove color, material, etc.).
-- [ ] Implement Inventory APIs (track/update quantity, `low_stock_threshold` alerts).
+## Phase 4: Product Catalog & Browsing (Frontend)
+- [ ] Build `index.php` (Homepage showcasing categories/featured products).
+- [ ] Build Product Listing Page (`products.php`) with multi-product display logic.
+- [ ] Implement Product Search (SQL `LIKE` queries).
+- [ ] Implement Category Filtering (SQL `WHERE category_id = ?`).
+- [ ] Implement Sorting options (Price, Name via SQL `ORDER BY`).
+- [ ] Create and utilize the `v_product_details` SQLite Database View to handle complex product, image, and inventory relationships natively.
+- [ ] Build Product Details Page (`product_detail.php` fetching from `v_product_details` with simple `SELECT` queries instead of messy hardcoded JOIN strings).
 
-### 2.3 Cart & Checkout API (`carts`, `cart_items`, `coupons`, `orders`, `order_items`, `payments`)
-- [ ] Implement Cart APIs (Create cart, fetch user's cart).
-- [ ] Implement Cart Items APIs (Add to cart, update quantity, remove, `saved_for_later` parsing).
-- [ ] Implement Coupon APIs (Validate code, check `expires_at`, active status, calculate discount).
-- [ ] Implement Order placement API (Convert cart to order, snapshot prices to `order_items`, link `address_id` and `coupon_id`).
-- [ ] Implement Payment APIs (Mock/Stripe integration, update `payments` table, handle `payment_status` changing to/from pending, paid, failed, refund logic).
-- [ ] Implement Order tracking/History APIs for users.
-- [ ] Implement Admin Order Management APIs (Update status, cancel, refund processing).
+## Phase 5: Shopping Cart & Checkout (Frontend)
+- [ ] Create and utilize the `v_cart_items` SQLite Database View to handle complex multi-table relationships between cart items and products natively.
+- [ ] Build Shopping Cart Logic strictly using a **Database-Backed Shopping Cart** (`carts` and `cart_items` tables) to maintain architectural consistency and support robust PDO Transactions (`$pdo->beginTransaction()`). Completely eliminate session-based alternatives like `$_SESSION['cart']`.
+- [ ] Build Cart UI (View cart, alter quantities, remove products, "Save for Later").
+- [ ] Implement Coupon Application (Check `coupons` table for validity and expiration).
+- [ ] Build Checkout Step 1: Manage & Select Shipping Address.
+- [ ] Build Checkout Step 2: Delivery & Payment Method Selection.
+- [ ] **Implement Order Confirmation Transaction:** Snapshot cart to `orders` and `order_items`, reduce `inventory` stock, clear cart (Wrap in PDO Transaction `$pdo->beginTransaction()`).
+- [ ] Build Order History & Tracking Status views for the user profile.
 
-### 2.4 Reviews API (`reviews` table)
-- [ ] Implement Review creation API for users (validate purchase via `order_id`/`order_item_id`).
-- [ ] Implement Product Review retrieval API (fetch visible reviews, calculate average rating).
-- [ ] Implement Admin Review Moderation APIs (Delete/Hide, update `visible`, `moderated_by`, `moderated_at`).
+## Phase 6: Reviews & Order Fulfillment (Mixed)
+- [ ] Build User Add Review UI (Insert to `reviews` table, verifying user actually purchased via `order_items`).
+- [ ] Display Ratings & Reviewers on `product_detail.php`.
+- [ ] Build Admin Order Management (View all orders, update status, cancel/refund processing).
+- [ ] Build Admin Review Management (View, moderate, delete reviews).
 
----
-
-## Phase 3: Frontend Development (User Side)
-
-### 3.1 Authentication & Profile
-- [ ] Build Login & Registration pages.
-- [ ] Build Forgot/Reset Password UI.
-- [ ] Build User Profile Dashboard (View/Edit Info, Manage Addresses).
-- [ ] Build Change Password UI.
-
-### 3.2 Product Catalog
-- [ ] Build Homepage with category highlights and featured products.
-- [ ] Build Product Listing Page (PLP) with searching, category filtering, and sorting components.
-- [ ] Build Product Detail Page (PDP) showing images, attributes, price, inventory status, and description.
-
-### 3.3 Cart & Checkout
-- [ ] Build Shopping Cart slide-out/page (update quantities, remove items, move to "Save for Later").
-- [ ] Build Checkout Flow Step 1: Shipping Address Selection/Creation.
-- [ ] Build Checkout Flow Step 2: Delivery & Payment Method selection.
-- [ ] Build Checkout Flow Step 3: Order Summary & Coupon application.
-- [ ] Build Order Confirmation Page.
-- [ ] Build Order History & Tracking pages for users.
-
-### 3.4 Reviews
-- [ ] Build Review submission form on complete orders.
-- [ ] Display Reviews list and aggregated ratings on the Product Detail Page.
-
----
-
-## Phase 4: Frontend Development (Admin Side)
-
-### 4.1 Dashboard & Navigation
-- [ ] Build Admin Dashboard layout with sidebar navigation.
-
-### 4.2 Product & Inventory Management
-- [ ] Build Product listing table with search/filter capabilities.
-- [ ] Build Add/Edit Product form (including Image upload component, Attributes dynamic fields).
-- [ ] Build Category Management UI (Tree view, add/edit/delete nodes).
-- [ ] Build Inventory Management UI (show stock levels, highlight low stock alerts).
-
-### 4.3 Order & Review Management
-- [ ] Build Orders view (filter by status, view details, process refunds).
-- [ ] Build Reviews moderation queue (Hide, delete, warning capabilities).
-
-### 4.4 User & System Management
-- [ ] Build User Management UI (View all customers, edit status, view violations).
-- [ ] Build Coupons Management UI (Create, configure discount value/type, set expirations).
-
----
-
-## Phase 5: Integration, Testing & Deployment
-- [ ] Connect Frontend to Backend APIs with API client (e.g., Axios/Fetch).
-- [ ] Conduct E2E formatting and validation (testing full cart & checkout flow).
-- [ ] Perform security and access reviews (ensure users cannot access Admin APIs).
-- [ ] Fix final bugs and ready for production deployment.
+## Phase 7: Deployment, Security & Polish
+- [ ] Security Audit: Ensure 100% Prepared Statements (PDO) across the application to prevent SQL injection.
+- [ ] Complete CSS styling and JavaScript enhancements for forms.
+- [ ] Final E2E manual testing of registration, cart, checkout, and admin flows.
