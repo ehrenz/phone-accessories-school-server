@@ -10,7 +10,7 @@ $page_title = 'Phone accessories store';
 
 <?php 
 
-// include 'includes/header.php';
+include 'includes/header.php';
 // open it when finish the header.php file
 ?>
 

@@ -15,7 +15,8 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-# 4. get helper functions
+# 4. get helper functions and database connection
+require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/helpers.php';
 
 # 5. auto generate CSRF token to prevent CSRF attacks (if it doesn't exist yet)
