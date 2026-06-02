@@ -3,11 +3,11 @@
 This document outlines the development tasks required to implement the system using a strictly File-Based Native PHP architecture. All business logic relies heavily on Raw SQL, Database Views, and PDO against a MariaDB/MySQL database (XAMPP environment), completely avoiding session-based data structures for critical domains like the shopping cart.
 
 ## Phase 1: Core Architecture & Setup
-- [ ] Initialize vanilla PHP directory structure (`includes/`, `assets/`, and root files like `index.php`).
-- [ ] Establish secure PDO connection in `includes/db.php` connecting to a MariaDB/MySQL database (e.g., in XAMPP) using `charset=utf8mb4` and `PDO::ERRMODE_EXCEPTION`.
-- [ ] Create a global sanitization helper function in `includes/helpers.php` (e.g., `function e($str) { return htmlspecialchars($str, ENT_QUOTES, 'UTF-8'); }`) to enforce XSS mitigation from the start.
+- [x] Initialize vanilla PHP directory structure (`includes/`, `assets/`, and root files like `index.php`).
+- [x] Establish secure PDO connection in `includes/db.php` connecting to a MariaDB/MySQL database (e.g., in XAMPP) using `charset=utf8mb4` and `PDO::ERRMODE_EXCEPTION`.
+- [x] Create a global sanitization helper function in `includes/helpers.php` (e.g., `function e($str) { return htmlspecialchars($str, ENT_QUOTES, 'UTF-8'); }`) to enforce XSS mitigation from the start.
 - [ ] Implement `includes/header.php` and `includes/footer.php` to handle shared layouts and CSS/JS includes.
-- [ ] Implement global session initialization (`session_start()`) purely for storing `user_id` and auth state (No business data in sessions).
+- [x] Implement global session initialization (`session_start()`) purely for storing `user_id` and auth state (No business data in sessions).
 - [ ] Establish strict rule: **All** SQL variables must use PDO Prepared Statements (`$stmt->prepare()`, `$stmt->execute()`) to prevent SQL Injection.
 
 ## Phase 2: User Authentication & Profiles (File-Based: `register.php`, `login.php`, `profile.php`)
