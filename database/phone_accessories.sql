@@ -143,7 +143,7 @@ CREATE TABLE IF NOT EXISTS `users` (
 
 set foreign_key_checks = 1;
 
-create or replace view `view_user_profile` as
+create or replace view `v_user_profiles` as
 select 
   u.user_id, 
   u.email, 
@@ -152,6 +152,13 @@ select
   u.role, 
   u.status, 
   u.created_at,
-from `users` u;
+  a.address_id,
+  a.label as address_label,
+  a.street,
+  a.city,
+  a.country,
+  a.postal_code
+from `users` u
+left join `addresses` a on u.user_id = a.user_id and a.is_default = 1;
 
 

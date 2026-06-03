@@ -11,12 +11,12 @@ This document outlines the development tasks required to implement the system us
 - [x] Establish strict rule: **All** SQL variables must use PDO Prepared Statements (`$stmt->prepare()`, `$stmt->execute()`) to prevent SQL Injection.
 
 ## Phase 2: User Authentication & Profiles (File-Based: `register.php`, `login.php`, `profile.php`)
-- [ ] **Database View Creation:** Create `v_user_profiles` view joining `users` and `addresses` tables to simplify queries.
-- [ ] Build User Registration (`register.php`): Execute `INSERT INTO users` utilizing `password_hash()` for security.
-- [ ] Build User Login (`login.php`): Query `SELECT * FROM users WHERE email = ?` and verify using `password_verify()`. Update `last_login` timestamp upon success.
-- [ ] Build User Profile (`profile.php`): Fetch profile info cleanly using `SELECT * FROM v_user_profiles WHERE user_id = ?`.
-- [ ] Implement Edit Profile: Execute raw `UPDATE users SET full_name = ?, phone = ? WHERE user_id = ?`.
-- [ ] Implement Address Management (`addresses.php`): Full CRUD logic directly mapping to the `addresses` table, with logic to toggle the `is_default` flag.
+- [x] **Database View Creation:** Create `v_user_profiles` view joining `users` and `addresses` tables to simplify queries.
+- [x] Build User Registration (`register.php`): Execute `INSERT INTO users` utilizing `password_hash()` for security.
+- [x] Build User Login (`login.php`): Query `SELECT * FROM users WHERE email = ?` and verify using `password_verify()`. Update `last_login` timestamp upon success.
+- [x] Build User Profile (`profile.php`): Fetch profile info cleanly using `SELECT * FROM v_user_profiles WHERE user_id = ?`.
+- [x] Implement Edit Profile: Execute raw `UPDATE users SET full_name = ?, phone = ? WHERE user_id = ?`.
+- [x] Implement Address Management (`addresses.php`): Full CRUD logic directly mapping to the `addresses` table, with logic to toggle the `is_default` flag.
 
 ## Phase 3: Catalog & Search (File-Based: `products.php`, `product_detail.php`)
 - [ ] **Database View Creation:** Create `v_product_list` and `v_product_details` views to seamlessly encapsulate massive `JOIN`s across `products`, `categories`, `product_images`, `product_attributes`, and average `reviews`.
