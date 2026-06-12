@@ -1,39 +1,123 @@
-# ENGLISH OUTLINE: PROJECT WORKFLOW GUIDELINES
+# Phone Accessories Shop
 
-# I. Handling Database
-1. Prerequisites: Install and open XAMPP $\rightarrow$ Start Apache and MySQL.
-2. Source Code Destination: Clone the repository into `C:\xampp\htdocs\phone-accessories-shop`
-3. Database Setup:
-   - Open phpMyAdmin (http://localhost/phpmyadmin).
-   - Create a new database named `phone_accessories`.
-   - Import the provided SQL schema and sample data from `phone_accessories.sql` into the newly created database.
-   - The config settings should be match with setings in `database.php` file.
-4. Accessing the Interface: Open a web browser and navigate to `http://localhost/phone-accessories-shop` to view and test the interface.
+Simple instructions for all team members.
 
-## II. Handling GitHub and School Lab
-- Daily Workflow:
-  - Work on your assigned features on your local machine.
-  - Once completed and tested successfully $\rightarrow$ Commit and Push directly to the main branch.
-- Pulling Code on School Lab Machines:
-    - CRITCAL RULE: DO NOT arbitrarily `git pull` on the Lab machines.
-    - Before pulling new code from GitHub onto the Lab server, the team must hold a discussion/meeting to verify current database synchronization and avoid code overriding.
-    - Only `git pull` on the Lab machine after everyone agrees.
+## English
 
-# CHINESE OUTLINE: 專案工作流程指南
-# I. 處理資料庫
-1. 前置作業：安裝並開啟 XAMPP $\rightarrow$ 啟動 Apache 和 MySQL。
-2. 原始碼位置：將專案倉庫克隆到 `C:\xampp\htdocs\phone-accessories-shop`
-3. 資料庫設定：
-   - 打開 phpMyAdmin (http://localhost/phpmyadmin)。
-   - 創建一個名為 `phone_accessories` 的新資料庫。
-   - 從 `phone_accessories.sql` 文件中導入提供的 SQL 架構和示例數據到新創建的資料庫中。
-   - 配置設置應與 `database.php` 文件中的設置匹配。
-4. 訪問界面：打開網頁瀏覽器，導航到 `http://localhost/phone-accessories-shop` 以查看和測試界面。
-## II. 處理 GitHub 和學校實驗室
-- 每日工作流程：
-  - 在本地機器上開發分配的功能。
-  - 完成並成功測試後 $\rightarrow$ 直接提交並推送到主分支。
-- 在學校實驗室機器上拉取代碼：
-    - 關鍵規則：不要隨意在實驗室機器上執行 `git pull`。
-    - 在從 GitHub 拉取新代碼到實驗室服務器之前，團隊必須進行討論/會議，以驗證當前資料庫同步狀態並避免代碼覆蓋。
-    - 只有在大家同意後才在實驗室機器上執行 `git pull`。
+### First Setup
+
+1. Start **Apache** and **MySQL** in XAMPP.
+2. Put the project in:
+
+   ```text
+   C:\xampp\htdocs\phone_accessories
+   ```
+
+3. Create a database named `phone_accessories` in phpMyAdmin.
+4. Import these files in this order:
+
+   ```text
+   1. database/phone_accessories.sql
+   2. database/view_create.sql
+   ```
+
+5. Open:
+
+   ```text
+   http://localhost/phone_accessories/
+   ```
+
+### When Database Files Change
+
+**Only `view_create.sql` changed:**
+
+- Import only `database/view_create.sql`.
+- Existing table data will remain.
+
+**`phone_accessories.sql` changed:**
+
+- Back up important data first.
+- Import `database/phone_accessories.sql`.
+- Import `database/view_create.sql` again.
+- Recreate or restore your test data.
+
+> **Warning:** Importing `phone_accessories.sql` deletes all existing table data.
+
+### Team Rules
+
+**Do:**
+
+- Put table changes in `phone_accessories.sql`.
+- Put view changes in `view_create.sql`.
+- Test SQL changes before pushing.
+- Tell the team which SQL file they need to import.
+- Back up shared database data before rebuilding tables.
+
+**Do not:**
+
+- Do not import the view file before the base-table file.
+- Do not import `phone_accessories.sql` if you need to keep current data.
+- Do not change the shared lab database without telling the team.
+- Do not run `git pull` on a shared lab computer until the team agrees.
+- Do not commit passwords or database backups containing personal data.
+
+---
+
+## 中文
+
+### 第一次設定
+
+1. 在 XAMPP 啟動 **Apache** 和 **MySQL**。
+2. 將專案放在：
+
+   ```text
+   C:\xampp\htdocs\phone_accessories
+   ```
+
+3. 在 phpMyAdmin 建立名為 `phone_accessories` 的資料庫。
+4. 按照以下順序匯入：
+
+   ```text
+   1. database/phone_accessories.sql
+   2. database/view_create.sql
+   ```
+
+5. 開啟：
+
+   ```text
+   http://localhost/phone_accessories/
+   ```
+
+### 資料庫檔案有更新時
+
+**只有 `view_create.sql` 更新：**
+
+- 只需匯入 `database/view_create.sql`。
+- 原本資料表中的資料不會被刪除。
+
+**`phone_accessories.sql` 更新：**
+
+- 先備份重要資料。
+- 匯入 `database/phone_accessories.sql`。
+- 再匯入 `database/view_create.sql`。
+- 重新建立或還原測試資料。
+
+> **警告：** 匯入 `phone_accessories.sql` 會刪除資料表內的所有現有資料。
+
+### 團隊規則
+
+**應該做：**
+
+- 資料表修改放在 `phone_accessories.sql`。
+- View 修改放在 `view_create.sql`。
+- Push 前先測試 SQL。
+- 告訴團隊需要重新匯入哪一個 SQL 檔案。
+- 重建共用資料庫前先備份。
+
+**不要做：**
+
+- 不要先匯入 View，再匯入基礎資料表。
+- 如果需要保留資料，不要直接匯入 `phone_accessories.sql`。
+- 不要在未通知團隊的情況下修改共用資料庫。
+- 團隊尚未同意前，不要在共用實驗室電腦執行 `git pull`。
+- 不要提交密碼或包含個人資料的資料庫備份。
