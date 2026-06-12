@@ -100,12 +100,12 @@ $page_title = "Register An Account";
 include 'includes/header.php';
 ?>
 
-<div style="max-width: 500px; margin: 40px auto; padding: 20px; border: 1px solid #ccc; border-radius: 5px; font-family: sans-serif;">
+<div class="card" style="max-width: 500px; margin: 40px auto;">
     <h2>Create An Account</h2>
     <p style="color: #666; font-size: 14px;">Please fill in this form to create an account.</p>
 
     <?php if (!empty($errors)): ?>
-        <div style="background: #f8d7da; color: #721c24; padding: 10px; margin-bottom: 20px; border-radius: 4px;">
+        <div class="error">
             <ul style="margin: 0; padding-left: 20px;">
                 <?php foreach ($errors as $error): ?>
                     <li><?= e($error) ?></li>
@@ -115,7 +115,7 @@ include 'includes/header.php';
     <?php endif; ?>
 
     <?php if (!empty($success_message)): ?>
-        <div style="background: #d4edda; color: #155724; padding: 10px; margin-bottom: 20px; border-radius: 4px;">
+        <div class="success">
             <?= e($success_message) ?>
             <p><a href="login.php" style="color: #155724; font-weight: bold;">Click here to Login</a></p>
         </div>
@@ -124,31 +124,31 @@ include 'includes/header.php';
     <form action="register.php" method="POST">
         <input type="hidden" name="csrf_token" value="<?= e($_SESSION['csrf_token']) ?>">
 
-        <div style="margin-bottom: 15px;">
-            <label style="display: block; margin-bottom: 5px;">Full Name</label>
-            <input type="text" name="full_name" value="<?= isset($full_name) ? e($full_name) : '' ?>" style="width: 100%; padding: 8px; box-sizing: border-box;" required>
+        <div>
+            <label>Full Name</label>
+            <input type="text" name="full_name" value="<?= isset($full_name) ? e($full_name) : '' ?>" required>
         </div>
 
-        <div style="margin-bottom: 15px;">
-            <label style="display: block; margin-bottom: 5px;">Email Address</label>
-            <input type="email" name="email" value="<?= isset($email) ? e($email) : '' ?>" style="width: 100%; padding: 8px; box-sizing: border-box;" required>
+        <div>
+            <label>Email Address</label>
+            <input type="email" name="email" value="<?= isset($email) ? e($email) : '' ?>" required>
         </div>
 
-        <div style="margin-bottom: 15px;">
-            <label style="display: block; margin-bottom: 5px;">Password</label>
-            <input type="password" name="password" style="width: 100%; padding: 8px; box-sizing: border-box;" required>
+        <div>
+            <label>Password</label>
+            <input type="password" name="password" required>
         </div>
 
-        <div style="margin-bottom: 20px;">
-            <label style="display: block; margin-bottom: 5px;">Confirm Password</label>
-            <input type="password" name="confirm_password" style="width: 100%; padding: 8px; box-sizing: border-box;" required>
+        <div>
+            <label>Confirm Password</label>
+            <input type="password" name="confirm_password" required>
         </div>
 
-        <button type="submit" style="background: #007bff; color: #fff; padding: 10px 15px; border: none; border-radius: 3px; cursor: pointer; width: 100%;">Register</button>
+        <button type="submit" class="btn" style="width: 100%;">Register</button>
     </form>
 
     <p style="margin-top: 15px; text-align: center; font-size: 14px;">
-        Already have an account? <a href="login.php" style="text-decoration: none; color: #007bff;">Login here</a>
+        Already have an account? <a href="login.php">Login here</a>
     </p>
 </div>
 

@@ -84,13 +84,13 @@ $page_title = "Edit My Profile";
 include 'includes/header.php';
 ?>
 
-<div style="max-width: 500px; margin: 40px auto; padding: 25px; border: 1px solid #ddd; border-radius: 8px; font-family: sans-serif; background: #fff;">
+<div class="card" style="max-width: 500px; margin: 40px auto;">
     
     <h2>Edit Profile Information</h2>
     <p style="color: #666; font-size: 14px;">Update your personal contact details below.</p>
 
     <?php if (!empty($errors)): ?>
-        <div style="background: #f8d7da; color: #721c24; padding: 10px; margin-bottom: 20px; border-radius: 4px;">
+        <div class="error">
             <ul style="margin: 0; padding-left: 20px;">
                 <?php foreach ($errors as $error): ?>
                     <li><?= e($error) ?></li>
@@ -102,19 +102,19 @@ include 'includes/header.php';
     <form action="edit_profile.php" method="POST">
         <input type="hidden" name="csrf_token" value="<?= e($_SESSION['csrf_token']) ?>">
 
-        <div style="margin-bottom: 15px;">
-            <label style="display: block; margin-bottom: 5px; font-weight: bold;">Full Name</label>
-            <input type="text" name="full_name" value="<?= e($current_user['full_name'] ?? '') ?>" style="width: 100%; padding: 8px; box-sizing: border-box;" required>
+        <div>
+            <label>Full Name</label>
+            <input type="text" name="full_name" value="<?= e($current_user['full_name'] ?? '') ?>" required>
         </div>
 
-        <div style="margin-bottom: 20px;">
-            <label style="display: block; margin-bottom: 5px; font-weight: bold;">Phone Number</label>
-            <input type="text" name="phone" value="<?= e($current_user['phone'] ?? '') ?>" style="width: 100%; padding: 8px; box-sizing: border-box;">
+        <div>
+            <label>Phone Number</label>
+            <input type="text" name="phone" value="<?= e($current_user['phone'] ?? '') ?>">
         </div>
 
-        <div style="display: flex; justify-content: space-between; align-items: center;">
+        <div style="display: flex; justify-content: space-between; align-items: center;gap: 12px;">
             <a href="profile.php" style="text-decoration: none; color: #666;">Cancel</a>
-            <button type="submit" style="background: #007bff; color: #fff; padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer;">Save Changes</button>
+            <button type="submit" class="btn">Save Changes</button>
         </div>
     </form>
 </div>

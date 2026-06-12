@@ -75,6 +75,53 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
         
+        // ACTION A2: EDIT ADDRESS
+        } elseif ($action === 'edit') {
+            $address_id  = isset($_POST['address_id']) ? $_POST['address_id'] : '';
+            $label       = isset($_POST['label']) ? trim($_POST['label']) : '';
+            $street      = isset($_POST['street']) ? trim($_POST['street']) : '';
+            $city        = isset($_POST['city']) ? trim($_POST['city']) : '';
+            $country     = isset($_POST['country']) ? trim($_POST['country']) : '';
+            $postal_code = isset($_POST['postal_code']) ? trim($_POST['postal_code']) : '';
+
+            if (empty($address_id)) {
+                $errors[] = "Invalid address.";
+            }
+
+            if (empty($street) || empty($city) || empty($country)) {
+                $errors[] = "Street, City, and Country fields are strictly required.";
+            }
+
+            if (empty($errors)) {
+                try {
+                    $update_stmt = $pdo->prepare("
+                        UPDATE addresses
+                        SET label = :label,
+                            street = :street,
+                            city = :city,
+                            country = :country,
+                            postal_code = :postal_code
+                        WHERE address_id = :address_id
+                        AND user_id = :user_id
+                    ");
+
+                    $update_stmt->execute([
+                        ':label'       => empty($label) ? null : $label,
+                        ':street'      => $street,
+                        ':city'        => $city,
+                        ':country'     => $country,
+                        ':postal_code' => empty($postal_code) ? null : $postal_code,
+                        ':address_id'  => $address_id,
+                        ':user_id'     => $user_id
+                    ]);
+
+                    $success_message = "Address updated successfully!";
+                } catch (PDOException $e) {
+                    error_log("Address Update Error: " . $e->getMessage());
+                    $errors[] = "Database error occurred while updating the address.";
+                }
+            }
+        
         // ACTION B: SET ADDRESS AS DEFAULT (Using Transaction)
         } elseif ($action === 'set_default') {
             $address_id = isset($_POST['address_id']) ? $_POST['address_id'] : '';
@@ -143,12 +190,12 @@ $page_title = "Manage Shipping Addresses";
 include 'includes/header.php';
 ?>
 
-<div style="max-width: 800px; margin: 40px auto; padding: 20px; font-family: sans-serif;">
+<div class="container" style="max-width: 800px; margin: 40px auto;">
     <h2>Manage Shipping Addresses</h2>
-    <p><a href="profile.php" style="color: #007bff; text-decoration: none;">&larr; Back to Profile</a></p>
+    <p><a href="profile.php">&larr; Back to Profile</a></p>
 
     <?php if (!empty($errors)): ?>
-        <div style="background: #f8d7da; color: #721c24; padding: 10px; margin-bottom: 20px; border-radius: 4px;">
+        <div class="error">
             <ul style="margin: 0; padding-left: 20px;">
                 <?php foreach ($errors as $error): ?>
                     <li><?= e($error) ?></li>
@@ -158,7 +205,7 @@ include 'includes/header.php';
     <?php endif; ?>
 
     <?php if (!empty($success_message)): ?>
-        <div style="background: #d4edda; color: #155724; padding: 10px; margin-bottom: 20px; border-radius: 4px;">
+        <div class="success">
             <?= e($success_message) ?>
         </div>
     <?php endif; ?>
@@ -170,78 +217,133 @@ include 'includes/header.php';
                 <p style="color: #666; background: #f9f9f9; padding: 15px; border-radius: 4px;">No addresses saved yet. Add your first address using the form.</p>
             <?php else: ?>
                 <?php foreach ($addresses as $addr): ?>
-                    <div style="border: 1px solid #ccc; padding: 15px; margin-bottom: 15px; border-radius: 5px; background: <?= $addr['is_default'] ? '#f0f8ff' : '#fff' ?>; border-left: 5px solid <?= $addr['is_default'] ? '#007bff' : '#ccc' ?>;">
-                        <p style="margin: 0 0 10px 0; font-weight: bold;">
+                    <div class="address-card <?= $addr['is_default'] ? 'default' : '' ?>">
+                        <p class="address-card header">
                             <?php if (!empty($addr['label'])): ?>
-                                <span style="background: #e2e3e5; color: #383d41; font-size: 12px; padding: 2px 6px; border-radius: 3px; margin-right: 5px; text-transform: uppercase;"><?= e($addr['label']) ?></span>
+                                <span class="label"><?= e($addr['label']) ?></span>
                             <?php endif; ?>
                             <?= e($addr['street']) ?>, <?= e($addr['city']) ?>
                             <?php if ($addr['is_default']): ?>
-                                <span style="background: #007bff; color: #fff; font-size: 11px; padding: 2px 6px; border-radius: 3px; margin-left: 5px;">Default</span>
+                                <span class="default-badge">Default</span>
                             <?php endif; ?>
                         </p>
-                        <p style="margin: 0 0 15px 0; font-size: 14px; color: #555;">
+                        <p class="address-card details">
                             Country: <?= e($addr['country']) ?> | Postal Code: <?= e($addr['postal_code'] ?? 'N/A') ?>
                         </p>
                         
-                        <div style="display: flex; gap: 10px;">
+                        <div class="address-card actions">
+                            <button type="button" onclick="toggleEditAddress('edit-form-<?= e($addr['address_id']) ?>')" class="btn btn-warning">Edit</button>
                             <?php if (!$addr['is_default']): ?>
                                 <form action="addresses.php" method="POST" style="margin: 0;">
                                     <input type="hidden" name="csrf_token" value="<?= e($_SESSION['csrf_token']) ?>">
                                     <input type="hidden" name="action" value="set_default">
                                     <input type="hidden" name="address_id" value="<?= e($addr['address_id']) ?>">
-                                    <button type="submit" style="background: #e1ecf4; color: #39739d; border: 1px solid #7aa7c7; padding: 5px 10px; border-radius: 3px; cursor: pointer; font-size: 13px;">Set as Default</button>
+                                    <button type="submit" class="btn" style="background: #e1ecf4; color: #39739d; border: 1px solid #7aa7c7;">Set as Default</button>
                                 </form>
 
                                 <form action="addresses.php" method="POST" style="margin: 0;" onsubmit="return confirm('Are you sure you want to delete this address?');">
                                     <input type="hidden" name="csrf_token" value="<?= e($_SESSION['csrf_token']) ?>">
                                     <input type="hidden" name="action" value="delete">
                                     <input type="hidden" name="address_id" value="<?= e($addr['address_id']) ?>">
-                                    <button type="submit" style="background: #fff; color: #c0392b; border: 1px solid #c0392b; padding: 5px 10px; border-radius: 3px; cursor: pointer; font-size: 13px;">Delete</button>
+                                    <button type="submit" class="btn" style="background: #fff; color: #c0392b; border: 1px solid #c0392b;">Delete</button>
                                 </form>
                             <?php endif; ?>
+                        </div>
+
+                        <div class="address-form-box" id="edit-form-<?= e($addr['address_id']) ?>">
+                            <form action="addresses.php" method="POST">
+                                <input type="hidden" name="csrf_token" value="<?= e($_SESSION['csrf_token']) ?>">
+                                <input type="hidden" name="action" value="edit">
+                                <input type="hidden" name="address_id" value="<?= e($addr['address_id']) ?>">
+
+                                <p>
+                                    <label class="address-form-label">Address Label</label>
+                                    <input type="text" name="label" value="<?= e($addr['label'] ?? '') ?>" placeholder="Home, Work, etc." class="address-form-input">
+                                </p>
+
+                                <p>
+                                    <label class="address-form-label">Street Address</label>
+                                    <input type="text" name="street" value="<?= e($addr['street']) ?>" required class="address-form-input">
+                                </p>
+
+                                <p>
+                                    <label class="address-form-label">City / Province</label>
+                                    <input type="text" name="city" value="<?= e($addr['city']) ?>" required class="address-form-input">
+                                </p>
+
+                                <p>
+                                    <label class="address-form-label">Country</label>
+                                    <input type="text" name="country" value="<?= e($addr['country']) ?>" required class="address-form-input">
+                                </p>
+
+                                <p>
+                                    <label class="address-form-label">Postal Code</label>
+                                    <input type="text" name="postal_code" value="<?= e($addr['postal_code'] ?? '') ?>" class="address-form-input">
+                                </p>
+
+                                <div style="display: flex; gap: 10px;">
+                                    <button type="submit" class="btn btn-success">Save Changes</button>
+                                    <button type="button" onclick="toggleEditAddress('edit-form-<?= e($addr['address_id']) ?>')" class="btn btn-secondary">Cancel</button>
+                                </div>
+                            </form>
                         </div>
                     </div>
                 <?php endforeach; ?>
             <?php endif; ?>
         </div>
 
-        <div style="flex: 1; background: #f9f9f9; padding: 20px; border-radius: 5px; border: 1px solid #eee; height: fit-content;">
+        <div class="add-address-panel">
             <h3>Add New Address</h3>
             <form action="addresses.php" method="POST">
                 <input type="hidden" name="csrf_token" value="<?= e($_SESSION['csrf_token']) ?>">
                 <input type="hidden" name="action" value="add">
 
-                <div style="margin-bottom: 12px;">
-                    <label style="display: block; margin-bottom: 4px; font-size: 14px;">Address Label (e.g. Home, Work)</label>
-                    <input type="text" name="label" placeholder="Home, Work, etc." style="width: 100%; padding: 6px; box-sizing: border-box;">
-                </div>
+                <p>
+                    <label class="address-form-label">Address Label (e.g. Home, Work)</label>
+                    <input type="text" name="label" placeholder="Home, Work, etc." class="address-form-input">
+                </p>
 
-                <div style="margin-bottom: 12px;">
-                    <label style="display: block; margin-bottom: 4px; font-size: 14px;">Street Address</label>
-                    <input type="text" name="street" style="width: 100%; padding: 6px; box-sizing: border-box;" required>
-                </div>
+                <p>
+                    <label class="address-form-label">Street Address</label>
+                    <input type="text" name="street" class="address-form-input" required>
+                </p>
 
-                <div style="margin-bottom: 12px;">
-                    <label style="display: block; margin-bottom: 4px; font-size: 14px;">City / Province</label>
-                    <input type="text" name="city" style="width: 100%; padding: 6px; box-sizing: border-box;" required>
-                </div>
+                <p>
+                    <label class="address-form-label">City / Province</label>
+                    <input type="text" name="city" class="address-form-input" required>
+                </p>
 
-                <div style="margin-bottom: 12px;">
-                    <label style="display: block; margin-bottom: 4px; font-size: 14px;">Country</label>
-                    <input type="text" name="country" value="Taiwan" style="width: 100%; padding: 6px; box-sizing: border-box;" required>
-                </div>
+                <p>
+                    <label class="address-form-label">Country</label>
+                    <input type="text" name="country" value="Taiwan" class="address-form-input" required>
+                </p>
 
-                <div style="margin-bottom: 15px;">
-                    <label style="display: block; margin-bottom: 4px; font-size: 14px;">Postal Code (Optional)</label>
-                    <input type="text" name="postal_code" style="width: 100%; padding: 6px; box-sizing: border-box;">
-                </div>
+                <p>
+                    <label class="address-form-label">Postal Code (Optional)</label>
+                    <input type="text" name="postal_code" class="address-form-input">
+                </p>
 
-                <button type="submit" style="background: #28a745; color: #fff; border: none; padding: 8px 12px; border-radius: 4px; width: 100%; cursor: pointer;">Add Address</button>
+                <button type="submit" class="btn btn-success" style="width: 100%;">Add Address</button>
             </form>
         </div>
     </div>
 </div>
+
+<script>
+function toggleEditAddress(id) {
+    const box = document.getElementById(id);
+
+    if (!box) {
+        return;
+    }
+
+    if (box.style.display === 'block') {
+        box.style.display = 'none';
+    } else {
+        box.style.display = 'block';
+    }
+}
+</script>
 
 <?php 
 include 'includes/footer.php'; 

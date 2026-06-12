@@ -37,24 +37,24 @@ $page_title = "My Profile - Phone Accessories Shop";
 include 'includes/header.php';
 ?>
 
-<div style="max-width: 600px; margin: 40px auto; padding: 25px; border: 1px solid #ddd; border-radius: 8px; font-family: sans-serif; background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
+<div class="card" style="max-width: 600px; margin: 40px auto;">
     
     <h2 style="border-bottom: 2px solid #007bff; padding-bottom: 10px; margin-top: 0; display: flex; justify-content: space-between; align-items: center;">
         <span>Account Profile</span>
         <div>
-            <a href="addresses.php" style="background: #28a745; color: #fff; text-decoration: none; padding: 5px 12px; border-radius: 4px; font-size: 14px; font-weight: normal; margin-right: 10px;">Manage Addresses</a>
-            <a href="edit_profile.php" style="background: #007bff; color: #fff; text-decoration: none; padding: 5px 12px; border-radius: 4px; font-size: 14px; font-weight: normal;">Edit Profile</a>
+            <a href="addresses.php" class="btn btn-success" style="margin-right: 10px; font-size: 12px; padding: 6px 12px;">Manage Addresses</a>
+            <a href="edit_profile.php" class="btn" style="font-size: 12px; padding: 6px 12px;">Edit Profile</a>
         </div>
     </h2>
 
     <?php if (isset($_GET['update']) && $_GET['update'] === 'success'): ?>
-        <div style="background: #d4edda; color: #155724; padding: 12px; border-radius: 4px; margin-bottom: 20px;">
+        <div class="success">
             Profile updated successfully!
         </div>
     <?php endif; ?>
 
     <?php if (!empty($error_message)): ?>
-        <div style="background: #f8d7da; color: #721c24; padding: 12px; border-radius: 4px; margin-bottom: 20px;">
+        <div class="error">
             <?= e($error_message) ?>
         </div>
     <?php else: ?>
@@ -104,7 +104,7 @@ include 'includes/header.php';
                     </tr>
                 </table>
             <?php else: ?>
-                <p style="color: #856404; background: #fff3cd; padding: 10px; border-radius: 4px; font-size: 14px; margin: 0;">
+                <p class="warning" style="font-size: 14px; margin: 0;">
                     You haven't set a default shipping address yet. You can add one during checkout.
                 </p>
             <?php endif; ?>

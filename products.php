@@ -15,6 +15,9 @@ $search_query = isset($_GET['search']) && is_string($_GET['search'])
 $category_id = isset($_GET['category']) && is_string($_GET['category'])
     ? trim($_GET['category'])
     : '';
+$sort = isset($_GET['sort']) && is_string($_GET['sort'])
+    ? trim($_GET['sort'])
+    : 'newest';
 
 $search_query = mb_substr($search_query, 0, 255);
 if (mb_strlen($category_id) > 36) {
@@ -61,8 +64,16 @@ try {
         $params[':category_id'] = $category_id;
     }
 
-    // Ensure newest products appear first
-    $sql .= " ORDER BY created_at DESC";
+    // Apply sorting logic
+    if ($sort === 'price_low') {
+        $sql .= " ORDER BY base_price ASC";
+    } elseif ($sort === 'price_high') {
+        $sql .= " ORDER BY base_price DESC";
+    } elseif ($sort === 'name') {
+        $sql .= " ORDER BY name ASC";
+    } else {
+        $sql .= " ORDER BY created_at DESC";
+    }
 
     // Prepare and execute the dynamic statement securely
     $stmt = $pdo->prepare($sql);
@@ -84,10 +95,10 @@ if ($search_query !== '') {
 }
 ?>
 
-<div style="max-width: 1200px; margin: 40px auto; padding: 0 20px; font-family: sans-serif; display: flex; gap: 30px;">
+<div class="container" style="display: flex; gap: 30px;">
     
     <aside style="width: 250px; flex-shrink: 0;">
-        <div style="background: #f8f9fa; padding: 20px; border-radius: 8px; border: 1px solid #e9ecef;">
+        <div class="card" style="background: #f8f9fa;">
             
             <h3 style="margin-top: 0; font-size: 18px; border-bottom: 2px solid #007bff; padding-bottom: 10px;">Search</h3>
             
@@ -96,8 +107,8 @@ if ($search_query !== '') {
                     <input type="hidden" name="category" value="<?= e($category_id) ?>">
                 <?php endif; ?>
                 
-                <input type="text" name="search" placeholder="Keyword..." value="<?= e($search_query) ?>" style="width: 100%; padding: 8px; box-sizing: border-box; margin-bottom: 10px; border: 1px solid #ccc; border-radius: 4px;">
-                <button type="submit" style="width: 100%; padding: 8px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer;">Search</button>
+                <input type="text" name="search" placeholder="Keyword..." value="<?= e($search_query) ?>" style="margin-bottom: 10px;">
+                <button type="submit" class="btn" style="width: 100%; padding: 8px;">Search</button>
             </form>
 
             <h3 style="margin-top: 30px; font-size: 18px; border-bottom: 2px solid #007bff; padding-bottom: 10px;">Categories</h3>
@@ -144,8 +155,45 @@ if ($search_query !== '') {
             <?php endif; ?>
         </h2>
 
+        <div class="filter-box">
+            <h3 style="margin-top: 0; margin-bottom: 15px;">Filter & Sort</h3>
+            <form method="GET" action="products.php" class="filter-form">
+                <div>
+                    <label>Search</label>
+                    <input type="text" name="search" value="<?= e($search_query) ?>" placeholder="Search products">
+                </div>
+
+                <div>
+                    <label>Category</label>
+                    <select name="category">
+                        <option value="">All Categories</option>
+                        <?php foreach ($categories as $cat): ?>
+                            <option value="<?= e($cat['category_id']) ?>" <?= $category_id === $cat['category_id'] ? 'selected' : '' ?>>
+                                <?= e($cat['name']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <div>
+                    <label>Sort</label>
+                    <select name="sort">
+                        <option value="newest" <?= $sort === 'newest' ? 'selected' : '' ?>>Newest</option>
+                        <option value="price_low" <?= $sort === 'price_low' ? 'selected' : '' ?>>Price Low to High</option>
+                        <option value="price_high" <?= $sort === 'price_high' ? 'selected' : '' ?>>Price High to Low</option>
+                        <option value="name" <?= $sort === 'name' ? 'selected' : '' ?>>Name A-Z</option>
+                    </select>
+                </div>
+
+                <div>
+                    <button type="submit" class="btn">Filter</button>
+                    <a href="products.php" class="btn btn-secondary" style="margin-left: 10px;">Reset</a>
+                </div>
+            </form>
+        </div>
+
         <?php if (!empty($error_message)): ?>
-            <div style="background: #f8d7da; color: #721c24; padding: 15px; border-radius: 4px;">
+            <div class="error">
                 <?= e($error_message) ?>
             </div>
             
@@ -156,9 +204,9 @@ if ($search_query !== '') {
             </div>
             
         <?php else: ?>
-            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 20px;">
+            <div class="product-grid">
                 <?php foreach ($products as $product): ?>
-                    <div style="border: 1px solid #dee2e6; border-radius: 8px; overflow: hidden; background: #fff; display: flex; flex-direction: column; transition: transform 0.2s;">
+                    <div class="product-card">
                         
                         <div style="height: 180px; background: #f8f9fa; display: flex; align-items: center; justify-content: center; overflow: hidden;">
                             <?php if (!empty($product['primary_image_url'])): ?>
@@ -185,12 +233,12 @@ if ($search_query !== '') {
                             <div>
                                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
                                     <?php $stock_quantity = (int)$product['stock_quantity']; ?>
-                                    <span style="font-size: 16px; font-weight: bold; color: #dc3545;">$<?= number_format((float)$product['base_price'], 2) ?></span>
+                                    <span class="price">$<?= number_format((float)$product['base_price'], 2) ?></span>
                                     <span style="font-size: 11px; color: <?= $stock_quantity > 0 ? '#28a745' : '#dc3545' ?>; font-weight: bold;">
                                         <?= $stock_quantity > 0 ? $stock_quantity . ' in stock' : 'Out of stock' ?>
                                     </span>
                                 </div>
-                                <a href="product_detail.php?id=<?= e($product['product_id']) ?>" style="display: block; text-align: center; background: #007bff; color: #fff; padding: 8px; text-decoration: none; border-radius: 4px; font-size: 13px; font-weight: bold;">
+                                <a href="product_detail.php?id=<?= e($product['product_id']) ?>" class="btn" style="display: block; text-align: center; padding: 8px; font-size: 13px;">
                                     View Details
                                 </a>
                             </div>

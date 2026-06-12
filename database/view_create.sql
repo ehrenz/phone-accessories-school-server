@@ -1,3 +1,7 @@
+DROP VIEW IF EXISTS `v_cart_items`;
+DROP VIEW IF EXISTS `v_product_details`;
+DROP VIEW IF EXISTS `v_product_list`;
+DROP VIEW IF EXISTS `v_user_profiles`;
 
 create or replace view `v_user_profiles` as
 select 
@@ -99,3 +103,25 @@ SELECT
 FROM `products` p
 LEFT JOIN `categories` c ON p.category_id = c.category_id
 LEFT JOIN `inventory` i ON p.product_id = i.product_id;
+
+DROP VIEW IF EXISTS v_cart_items;
+
+CREATE VIEW v_cart_items AS
+SELECT
+    ci.cart_item_id,
+    ci.cart_id,
+    ci.product_id,
+    ci.quantity,
+    ci.saved_for_later,
+    p.name,
+    p.base_price,
+    p.status,
+    COALESCE(i.quantity, 0) AS stock_quantity,
+    pi.url AS image_url,
+    (ci.quantity * p.base_price) AS line_total
+FROM cart_items ci
+JOIN products p ON ci.product_id = p.product_id
+LEFT JOIN inventory i ON p.product_id = i.product_id
+LEFT JOIN product_images pi
+    ON p.product_id = pi.product_id
+    AND pi.is_primary = 1;

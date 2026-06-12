@@ -1,107 +1,285 @@
 <?php
-/**
- * File: product_detail.php
- * Function: Display one active product.
- */
-
 require_once 'includes/init.php';
 
-$product_id = isset($_GET['id']) && is_string($_GET['id'])
-    ? trim($_GET['id'])
-    : '';
-$product = null;
-$attributes = [];
-$error_message = '';
+function product_detail_stars($rating) {
+    $rating = (int)round((float)$rating);
+    $stars = '';
 
-if ($product_id === '' || mb_strlen($product_id) > 36) {
-    http_response_code(400);
-    $error_message = 'A valid product ID is required.';
-} else {
-    try {
-        $stmt = $pdo->prepare(
-            "SELECT product_id, category_id, name, description, base_price,
-                    category_name,
-                    primary_image_url, average_rating, total_reviews,
-                    stock_quantity, attributes_list
-             FROM v_product_details
-             WHERE product_id = :product_id AND status = 'active'
-             LIMIT 1"
-        );
-        $stmt->execute([':product_id' => $product_id]);
-        $product = $stmt->fetch(PDO::FETCH_ASSOC);
-
-        if (!$product) {
-            http_response_code(404);
-            $error_message = 'Product not found.';
-        } elseif (!empty($product['attributes_list'])) {
-            $attributes = array_filter(
-                array_map('trim', explode(' | ', $product['attributes_list']))
-            );
-        }
-    } catch (PDOException $e) {
-        error_log('Product Detail Fetch Error: ' . $e->getMessage());
-        http_response_code(500);
-        $error_message = 'Unable to load this product at this time.';
+    for ($i = 1; $i <= 5; $i++) {
+        $stars .= ($i <= $rating) ? '★' : '☆';
     }
+
+    return $stars;
 }
 
-$page_title = $product ? $product['name'] : 'Product Details';
+$product_id = $_GET['id'] ?? '';
+
+if ($product_id === '') {
+    header('Location: products.php');
+    exit;
+}
+
+$errors = [];
+$product = null;
+$reviews = [];
+$avg_rating = 0;
+$review_count = 0;
+
+try {
+    // Load product
+    $stmt = $pdo->prepare("
+        SELECT
+            p.product_id,
+            p.name,
+            p.description,
+            p.base_price,
+            p.status,
+            c.name AS category_name,
+            COALESCE(i.quantity, 0) AS stock_quantity,
+            pi.url AS image_url
+        FROM products p
+        LEFT JOIN categories c ON p.category_id = c.category_id
+        LEFT JOIN inventory i ON p.product_id = i.product_id
+        LEFT JOIN product_images pi
+            ON p.product_id = pi.product_id
+            AND pi.is_primary = 1
+        WHERE p.product_id = :product_id
+        AND p.status = 'active'
+        LIMIT 1
+    ");
+
+    $stmt->execute([':product_id' => $product_id]);
+    $product = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if (!$product) {
+        header('Location: products.php');
+        exit;
+    }
+
+    // Load rating summary
+    $stmt = $pdo->prepare("
+        SELECT
+            COALESCE(AVG(rating), 0) AS avg_rating,
+            COUNT(review_id) AS review_count
+        FROM reviews
+        WHERE product_id = :product_id
+        AND visible = 1
+    ");
+
+    $stmt->execute([':product_id' => $product_id]);
+    $rating_summary = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    $avg_rating = (float)$rating_summary['avg_rating'];
+    $review_count = (int)$rating_summary['review_count'];
+
+    // Load visible reviews
+    $stmt = $pdo->prepare("
+        SELECT
+            r.review_id,
+            r.rating,
+            r.body,
+            r.created_at,
+            u.full_name,
+            u.email
+        FROM reviews r
+        INNER JOIN users u ON r.user_id = u.user_id
+        WHERE r.product_id = :product_id
+        AND r.visible = 1
+        ORDER BY r.created_at DESC
+    ");
+
+    $stmt->execute([':product_id' => $product_id]);
+    $reviews = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    // Load product attributes
+    $stmt = $pdo->prepare("
+        SELECT name, value
+        FROM product_attributes
+        WHERE product_id = :product_id
+        ORDER BY name ASC
+    ");
+    $stmt->execute([':product_id' => $product_id]);
+    $attributes = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+} catch (PDOException $e) {
+    error_log('Product Detail Error: ' . $e->getMessage());
+    header('Location: products.php');
+    exit;
+}
+
+$page_title = $product['name'];
 include 'includes/header.php';
 ?>
 
-<div style="max-width: 900px; margin: 40px auto; padding: 0 20px; font-family: sans-serif;">
-    <p><a href="products.php" style="color: #007bff; text-decoration: none;">&larr; Back to products</a></p>
+<div class="container">
 
-    <?php if ($error_message !== ''): ?>
-        <div style="background: #f8d7da; color: #721c24; padding: 15px; border-radius: 4px;">
-            <?= e($error_message) ?>
+    <p>
+        <a href="products.php">&larr; Back to Products</a>
+    </p>
+
+    <?php if (isset($_GET['error']) && $_GET['error'] === 'stock'): ?>
+        <div class="error">
+            Not enough stock available.
         </div>
-    <?php else: ?>
-        <article style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 30px;">
-            <div style="min-height: 300px; background: #f8f9fa; display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 8px;">
-                <?php if (!empty($product['primary_image_url'])): ?>
-                    <img src="<?= e($product['primary_image_url']) ?>" alt="<?= e($product['name']) ?>" style="width: 100%; height: 100%; object-fit: cover;">
-                <?php else: ?>
-                    <span style="color: #6c757d;">No Image</span>
-                <?php endif; ?>
-            </div>
-
-            <div>
-                <?php
-                $stock_quantity = max(0, (int)$product['stock_quantity']);
-                $category_url = 'products.php?' . http_build_query([
-                    'category' => $product['category_id'],
-                ]);
-                ?>
-                <p style="margin-bottom: 5px;">
-                    <a href="<?= e($category_url) ?>" style="color: #6c757d; text-decoration: none;">
-                        <?= e($product['category_name'] ?? 'General') ?>
-                    </a>
-                </p>
-                <h1 style="margin-top: 0;"><?= e($product['name']) ?></h1>
-                <p style="font-size: 24px; color: #dc3545; font-weight: bold;">
-                    $<?= number_format((float)$product['base_price'], 2) ?>
-                </p>
-                <p><?= nl2br(e($product['description'] ?: 'No description is available for this product.')) ?></p>
-                <p>
-                    <?= number_format((float)$product['average_rating'], 1) ?> &#9733;
-                    (<?= (int)$product['total_reviews'] ?> reviews)
-                </p>
-                <p style="color: <?= $stock_quantity > 0 ? '#28a745' : '#dc3545' ?>;">
-                    <strong><?= $stock_quantity > 0 ? $stock_quantity . ' in stock' : 'Out of stock' ?></strong>
-                </p>
-
-                <?php if ($attributes !== []): ?>
-                    <h2 style="font-size: 18px; margin-top: 25px;">Product details</h2>
-                    <ul style="padding-left: 20px;">
-                        <?php foreach ($attributes as $attribute): ?>
-                            <li><?= e($attribute) ?></li>
-                        <?php endforeach; ?>
-                    </ul>
-                <?php endif; ?>
-            </div>
-        </article>
     <?php endif; ?>
+
+    <?php if (isset($_GET['added']) && $_GET['added'] === '1'): ?>
+        <div class="success">
+            Product added to cart.
+        </div>
+    <?php endif; ?>
+
+    <div class="product-detail">
+        <div class="product-detail-image">
+            <?php if (!empty($product['image_url'])): ?>
+                <img 
+                    src="<?= e($product['image_url']) ?>" 
+                    alt="<?= e($product['name']) ?>"
+                >
+            <?php else: ?>
+                <div class="product-detail-image-placeholder">
+                    No image
+                </div>
+            <?php endif; ?>
+        </div>
+
+        <div>
+            <h1><?= e($product['name']) ?></h1>
+
+            <p>
+                <strong>Category:</strong>
+                <?= e($product['category_name'] ?? 'No Category') ?>
+            </p>
+
+            <h2 class="price"><?= format_money($product['base_price']) ?></h2>
+
+            <div style="margin: 15px 0;">
+                <?php if ($review_count > 0): ?>
+                    <div class="star-display">
+                        <?= product_detail_stars($avg_rating) ?>
+                    </div>
+                    <p style="margin-top: 5px; color: #555;">
+                        Rated <?= number_format($avg_rating, 1) ?> out of 5 
+                        based on <?= e($review_count) ?> <?= $review_count === 1 ? 'review' : 'reviews' ?>
+                    </p>
+                <?php else: ?>
+                    <p style="color:#666;">No reviews yet.</p>
+                <?php endif; ?>
+            </div>
+
+            <p>
+                <strong>Stock:</strong>
+                <?php if ((int)$product['stock_quantity'] > 0): ?>
+                    <span class="stock-ok">
+                        <?= e($product['stock_quantity']) ?> available
+                    </span>
+                <?php else: ?>
+                    <span class="stock-low">
+                        Out of stock
+                    </span>
+                <?php endif; ?>
+            </p>
+
+            <p><?= nl2br(e($product['description'])) ?></p>
+
+            <?php if (!empty($attributes)): ?>
+                <div class="specs-section">
+                    <h3>Specifications</h3>
+                    <table class="spec-table">
+                        <?php foreach ($attributes as $attr): ?>
+                            <tr>
+                                <td><?= e($attr['name']) ?></td>
+                                <td><?= e($attr['value']) ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </table>
+                </div>
+            <?php endif; ?>
+
+            <?php if ((int)$product['stock_quantity'] > 0): ?>
+                <form method="POST" action="cart_action.php" style="margin-top: 20px;">
+                    <?php if (isset($_SESSION['csrf_token'])): ?>
+                        <input type="hidden" name="csrf_token" value="<?= e($_SESSION['csrf_token']) ?>">
+                    <?php endif; ?>
+
+                    <input type="hidden" name="action" value="add">
+                    <input type="hidden" name="product_id" value="<?= e($product['product_id']) ?>">
+
+                    <div class="form-row">
+                        <label for="quantity"><strong>Quantity</strong></label><br>
+                        <input 
+                            type="number" 
+                            id="quantity"
+                            name="quantity" 
+                            value="1" 
+                            min="1" 
+                            max="<?= e($product['stock_quantity']) ?>"
+                            style="width: 100px; margin-top: 5px;"
+                        >
+                    </div>
+
+                    <button type="submit" class="btn">
+                        Add to Cart
+                    </button>
+                </form>
+            <?php else: ?>
+                <button class="btn btn-disabled" disabled>
+                    Out of Stock
+                </button>
+            <?php endif; ?>
+        </div>
+    </div>
+
+    <hr>
+
+    <h2>Customer Reviews</h2>
+
+    <?php if (empty($reviews)): ?>
+        <p style="color:#666;">No customer reviews yet.</p>
+    <?php else: ?>
+        <?php foreach ($reviews as $review): ?>
+            <div class="review-card">
+                <div class="star-display">
+                    <?= product_detail_stars($review['rating']) ?>
+                </div>
+
+                <p>
+                    <strong>
+                        <?= e($review['full_name'] ?: 'Customer') ?>
+                    </strong>
+
+                    <small class="review-meta">
+                        <?= e($review['created_at']) ?>
+                    </small>
+                </p>
+
+                <p><?= nl2br(e($review['body'])) ?></p>
+            </div>
+        <?php endforeach; ?>
+    <?php endif; ?>
+
 </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const quantityInput = document.getElementById('quantity');
+
+    if (quantityInput) {
+        quantityInput.addEventListener('input', function () {
+            const max = parseInt(this.max);
+            const value = parseInt(this.value);
+
+            if (value > max) {
+                alert('Sorry, the quantity cannot exceed available stock.');
+                this.value = max;
+            }
+
+            if (value < 1) {
+                this.value = 1;
+            }
+        });
+    }
+});
+</script>
 
 <?php include 'includes/footer.php'; ?>

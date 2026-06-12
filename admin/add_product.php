@@ -1,0 +1,330 @@
+<?php
+require_once '../includes/init.php';
+
+if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
+    header('Location: ../login.php');
+    exit;
+}
+
+$errors = [];
+$success_message = '';
+
+function uuidv4() {
+    $data = random_bytes(16);
+    $data[6] = chr(ord($data[6]) & 0x0f | 0x40);
+    $data[8] = chr(ord($data[8]) & 0x3f | 0x80);
+    return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($data), 4));
+}
+
+function make_slug($text) {
+    $text = strtolower(trim($text));
+    $text = preg_replace('/[^a-z0-9]+/', '-', $text);
+    return trim($text, '-');
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
+        $errors[] = 'Security token mismatch. Please refresh and try again.';
+    } else {
+        $name = trim($_POST['name'] ?? '');
+        $category_name = trim($_POST['category_name'] ?? '');
+        $description = trim($_POST['description'] ?? '');
+        $base_price = trim($_POST['base_price'] ?? '');
+        $quantity = trim($_POST['quantity'] ?? '');
+        $image_url = trim($_POST['image_url'] ?? '');
+        $status = trim($_POST['status'] ?? 'active');
+
+        $attribute_names = $_POST['attribute_name'] ?? [];
+        $attribute_values = $_POST['attribute_value'] ?? [];
+
+        if ($name === '') {
+            $errors[] = 'Product name is required.';
+        }
+
+        if ($category_name === '') {
+            $errors[] = 'Category name is required.';
+        }
+
+        if ($base_price === '' || !is_numeric($base_price) || $base_price < 0) {
+            $errors[] = 'Valid price is required.';
+        }
+
+        if ($quantity === '' || !ctype_digit($quantity)) {
+            $errors[] = 'Valid stock quantity is required.';
+        }
+
+        if (!in_array($status, ['active', 'draft', 'deleted'])) {
+            $errors[] = 'Invalid product status.';
+        }
+
+        if (empty($errors)) {
+            try {
+                $pdo->beginTransaction();
+
+                $category_slug = make_slug($category_name);
+
+                $stmt = $pdo->prepare("SELECT category_id FROM categories WHERE slug = :slug LIMIT 1");
+                $stmt->execute([':slug' => $category_slug]);
+                $category = $stmt->fetch(PDO::FETCH_ASSOC);
+
+                if ($category) {
+                    $category_id = $category['category_id'];
+                } else {
+                    $category_id = uuidv4();
+
+                    $insert_category = $pdo->prepare("
+                        INSERT INTO categories (category_id, parent_id, name, slug, description)
+                        VALUES (:category_id, NULL, :name, :slug, :description)
+                    ");
+
+                    $insert_category->execute([
+                        ':category_id' => $category_id,
+                        ':name' => $category_name,
+                        ':slug' => $category_slug,
+                        ':description' => $category_name . ' products'
+                    ]);
+                }
+
+                $product_id = uuidv4();
+                $product_slug = make_slug($name) . '-' . substr($product_id, 0, 8);
+
+                $insert_product = $pdo->prepare("
+                    INSERT INTO products (product_id, category_id, name, slug, description, base_price, status)
+                    VALUES (:product_id, :category_id, :name, :slug, :description, :base_price, :status)
+                ");
+
+                $insert_product->execute([
+                    ':product_id' => $product_id,
+                    ':category_id' => $category_id,
+                    ':name' => $name,
+                    ':slug' => $product_slug,
+                    ':description' => $description,
+                    ':base_price' => $base_price,
+                    ':status' => $status
+                ]);
+
+                $insert_inventory = $pdo->prepare("
+                    INSERT INTO inventory (inventory_id, product_id, quantity, low_stock_threshold)
+                    VALUES (:inventory_id, :product_id, :quantity, 5)
+                ");
+
+                $insert_inventory->execute([
+                    ':inventory_id' => uuidv4(),
+                    ':product_id' => $product_id,
+                    ':quantity' => $quantity
+                ]);
+
+                if ($image_url !== '') {
+                    $insert_image = $pdo->prepare("
+                        INSERT INTO product_images (product_image_id, product_id, url, is_primary, sort_order)
+                        VALUES (:product_image_id, :product_id, :url, 1, 1)
+                    ");
+
+                    $insert_image->execute([
+                        ':product_image_id' => uuidv4(),
+                        ':product_id' => $product_id,
+                        ':url' => $image_url
+                    ]);
+                }
+
+                // Insert product attributes
+                for ($i = 0; $i < count($attribute_names); $i++) {
+                    $attr_name = trim($attribute_names[$i]);
+                    $attr_value = trim($attribute_values[$i]);
+
+                    if ($attr_name === '' || $attr_value === '') {
+                        continue;
+                    }
+
+                    $stmt = $pdo->prepare("
+                        INSERT INTO product_attributes
+                        (product_attribute_id, product_id, name, value)
+                        VALUES
+                        (:product_attribute_id, :product_id, :name, :value)
+                    ");
+
+                    $stmt->execute([
+                        ':product_attribute_id' => uuidv4(),
+                        ':product_id' => $product_id,
+                        ':name' => $attr_name,
+                        ':value' => $attr_value
+                    ]);
+                }
+
+                $pdo->commit();
+
+                $success_message = 'Product added successfully!';
+                $name = $category_name = $description = $base_price = $quantity = $image_url = '';
+                $status = 'active';
+
+            } catch (PDOException $e) {
+                $pdo->rollBack();
+                error_log("Add Product Error: " . $e->getMessage());
+                $errors[] = 'Database error occurred while adding product.';
+            }
+        }
+    }
+}
+
+$page_title = 'Add Product';
+include '../includes/header.php';
+?>
+
+<div class="container" style="max-width: 600px;">
+    <h1>Add Product</h1>
+
+    <p><a href="products.php">&larr; Back to products</a></p>
+
+    <?php if (!empty($errors)): ?>
+        <div class="error">
+            <ul>
+                <?php foreach ($errors as $error): ?>
+                    <li><?= e($error) ?></li>
+                <?php endforeach; ?>
+            </ul>
+        </div>
+    <?php endif; ?>
+
+    <?php if ($success_message): ?>
+        <div class="success">
+            <?= e($success_message) ?>
+        </div>
+    <?php endif; ?>
+
+    <form method="POST" action="add_product.php">
+        <input type="hidden" name="csrf_token" value="<?= e($_SESSION['csrf_token']) ?>">
+
+        <p>
+            <label>Product Name</label>
+            <input type="text" name="name" value="<?= e($name ?? '') ?>" required>
+        </p>
+
+        <p>
+            <label>Category Name</label>
+            <input type="text" name="category_name" value="<?= e($category_name ?? '') ?>" placeholder="Example: Phone Cases" required>
+        </p>
+
+        <p>
+            <label>Description</label>
+            <textarea name="description" rows="4"><?= e($description ?? '') ?></textarea>
+        </p>
+
+        <p>
+            <label>Price</label>
+            <input type="number" name="base_price" value="<?= e($base_price ?? '') ?>" min="0" step="1" required>
+        </p>
+
+        <p>
+            <label>Stock Quantity</label>
+            <input type="number" name="quantity" value="<?= e($quantity ?? '') ?>" min="0" step="1" required>
+        </p>
+
+        <p>
+            <label>Image URL</label>
+            <input type="text" name="image_url" value="<?= e($image_url ?? '') ?>" placeholder="https://...">
+        </p>
+
+        <p>
+            <label>Status</label>
+            <select name="status">
+                <option value="active" <?= ($status ?? 'active') === 'active' ? 'selected' : '' ?>>Active</option>
+                <option value="draft" <?= ($status ?? '') === 'draft' ? 'selected' : '' ?>>Draft</option>
+                <option value="deleted" <?= ($status ?? '') === 'deleted' ? 'selected' : '' ?>>Deleted</option>
+            </select>
+        </p>
+
+        <div class="card" style="margin-top: 30px;">
+            <h3>Product Attributes</h3>
+            <p style="font-size: 13px; color: #666; margin-bottom: 15px;">
+                Add product specifications such as color, material, compatibility, wattage, cable length, battery life, or waterproof rating.
+            </p>
+
+            <div id="attributes-container">
+                <div class="attribute-row">
+                    <input 
+                        type="text" 
+                        name="attribute_name[]" 
+                        placeholder="Attribute name"
+                    >
+
+                    <input 
+                        type="text" 
+                        name="attribute_value[]" 
+                        placeholder="Attribute value"
+                    >
+
+                    <button 
+                        type="button" 
+                        onclick="removeAttributeRow(this)"
+                        class="btn btn-danger"
+                    >
+                        Remove
+                    </button>
+                </div>
+            </div>
+
+            <button 
+                type="button" 
+                onclick="addAttributeRow()"
+                class="btn btn-secondary"
+                style="margin-top: 5px;"
+            >
+                Add Attribute
+            </button>
+        </div>
+
+        <button 
+            type="submit" 
+            class="btn btn-success"
+            style="width: 100%; font-weight: bold; font-size: 16px; margin-top: 20px;"
+        >
+            Add Product
+        </button>
+    </form>
+</div>
+
+<script>
+function addAttributeRow() {
+    const container = document.getElementById('attributes-container');
+
+    const row = document.createElement('div');
+    row.className = 'attribute-row';
+
+    row.innerHTML = `
+        <input 
+            type="text" 
+            name="attribute_name[]" 
+            placeholder="Attribute name"
+        >
+
+        <input 
+            type="text" 
+            name="attribute_value[]" 
+            placeholder="Attribute value"
+        >
+
+        <button 
+            type="button" 
+            onclick="removeAttributeRow(this)"
+            class="btn btn-danger"
+        >
+            Remove
+        </button>
+    `;
+
+    container.appendChild(row);
+}
+
+function removeAttributeRow(button) {
+    const row = button.closest('.attribute-row');
+
+    if (row && document.querySelectorAll('.attribute-row').length > 1) {
+        row.remove();
+    } else if (row) {
+        // Just clear inputs if it's the last row
+        row.querySelectorAll('input').forEach(input => input.value = '');
+    }
+}
+</script>
+
+<?php include '../includes/footer.php'; ?>

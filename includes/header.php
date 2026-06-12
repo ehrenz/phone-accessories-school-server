@@ -6,26 +6,48 @@
     
     <title><?= isset($page_title) ? e($page_title) : 'Phone Accessories Shop' ?></title>
     
-    <link rel="stylesheet" href="assets/css/style.css">
+    <link rel="stylesheet" href="/phone_accessories/assets/css/style.css">
 </head>
 <body>
 
-    <header style="background: #f8f9fa; padding: 15px; border-bottom: 1px solid #ddd; font-family: sans-serif;">
-        <nav style="max-width: 1200px; margin: 0 auto; display: flex; justify-content: space-between;">
+<?php
+$is_logged_in = isset($_SESSION['user_id']);
+$is_admin = $is_logged_in && isset($_SESSION['role']) && $_SESSION['role'] === 'admin';
+?>
+
+    <header>
+        <nav>
             <strong>📱 Phone Accessories Shop</strong>
+
             <div>
-                <a href="index.php" style="margin-right: 15px; text-decoration: none; color: #333;">Home</a>
-                <a href="products.php" style="margin-right: 15px; text-decoration: none; color: #333;">Products</a>
-                <a href="cart.php" style="margin-right: 15px; text-decoration: none; color: #333;">Cart</a>
-                <?php if (isset($_SESSION['user_id'])): ?>
-                    <a href="profile.php" style="margin-right: 15px; text-decoration: none; color: #333;">Profile</a>
-                    <a href="logout.php" style="text-decoration: none; color: #333;">Logout</a>
+                <?php if ($is_admin): ?>
+                    <a href="/phone_accessories/admin/index.php">Admin Dashboard</a>
+                    <a href="/phone_accessories/admin/products.php">Products</a>
+                    <a href="/phone_accessories/admin/categories.php">Categories</a>
+                    <a href="/phone_accessories/admin/inventory.php">Inventory</a>
+                    <a href="/phone_accessories/admin/orders.php">Orders</a>
+                    <a href="/phone_accessories/admin/reviews.php">Reviews</a>
+                    <a href="/phone_accessories/admin/users.php">Users</a>
+                    <a href="/phone_accessories/index.php">Shop</a>
+                    <a href="/phone_accessories/logout.php">Logout</a>
+
+                <?php elseif ($is_logged_in): ?>
+                    <a href="/phone_accessories/index.php">Home</a>
+                    <a href="/phone_accessories/orders.php">Orders</a>
+                    <a href="/phone_accessories/products.php">Products</a>
+                    <a href="/phone_accessories/cart.php">Cart</a>
+                    <a href="/phone_accessories/profile.php">Profile</a>
+                    <a href="/phone_accessories/logout.php">Logout</a>
+
                 <?php else: ?>
-                    <a href="register.php" style="margin-right: 15px; text-decoration: none; color: #333;">Register</a>
-                    <a href="login.php" style="text-decoration: none; color: #333;">Login</a>
+                    <a href="/phone_accessories/index.php">Home</a>
+                    <a href="/phone_accessories/products.php">Products</a>
+                    <a href="/phone_accessories/cart.php">Cart</a>
+                    <a href="/phone_accessories/register.php">Register</a>
+                    <a href="/phone_accessories/login.php">Login</a>
                 <?php endif; ?>
             </div>
         </nav>
     </header>
 
-    <main style="max-width: 1200px; margin: 0 auto; padding: 20px;">
+    <main class="container">

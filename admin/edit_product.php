@@ -1,0 +1,578 @@
+<?php
+require_once '../includes/init.php';
+
+if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
+    header('Location: ../login.php');
+    exit;
+}
+
+function admin_uuidv4() {
+    $data = random_bytes(16);
+    $data[6] = chr(ord($data[6]) & 0x0f | 0x40);
+    $data[8] = chr(ord($data[8]) & 0x3f | 0x80);
+    return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($data), 4));
+}
+
+function admin_make_slug($text) {
+    $text = strtolower(trim($text));
+    $text = preg_replace('/[^a-z0-9]+/', '-', $text);
+    $text = trim($text, '-');
+    return $text ?: 'product-' . time();
+}
+
+$product_id = $_GET['id'] ?? '';
+$errors = [];
+$success_message = '';
+
+if ($product_id === '') {
+    header('Location: products.php');
+    exit;
+}
+
+// Load existing product
+try {
+    $stmt = $pdo->prepare("
+        SELECT
+            p.product_id,
+            p.category_id,
+            p.name,
+            p.slug,
+            p.description,
+            p.base_price,
+            p.status,
+            c.name AS category_name,
+            i.quantity AS stock_quantity,
+            i.low_stock_threshold,
+            pi.url AS image_url
+        FROM products p
+        LEFT JOIN categories c ON p.category_id = c.category_id
+        LEFT JOIN inventory i ON p.product_id = i.product_id
+        LEFT JOIN product_images pi
+            ON p.product_id = pi.product_id
+            AND pi.is_primary = 1
+        WHERE p.product_id = :product_id
+        LIMIT 1
+    ");
+
+    $stmt->execute([':product_id' => $product_id]);
+    $product = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if (!$product) {
+        header('Location: products.php');
+        exit;
+    }
+
+} catch (PDOException $e) {
+    error_log('Edit Product Load Error: ' . $e->getMessage());
+    header('Location: products.php');
+    exit;
+}
+
+// Update product
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (isset($_SESSION['csrf_token'])) {
+        if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
+            $errors[] = 'Security token mismatch. Please refresh and try again.';
+        }
+    }
+
+    $name = trim($_POST['name'] ?? '');
+    $category_name = trim($_POST['category_name'] ?? '');
+    $description = trim($_POST['description'] ?? '');
+    $base_price = trim($_POST['base_price'] ?? '');
+    $status = $_POST['status'] ?? 'active';
+    $stock_quantity = trim($_POST['stock_quantity'] ?? '');
+    $low_stock_threshold = trim($_POST['low_stock_threshold'] ?? '');
+    $image_url = trim($_POST['image_url'] ?? '');
+
+    $attribute_names = $_POST['attribute_name'] ?? [];
+    $attribute_values = $_POST['attribute_value'] ?? [];
+
+    if ($name === '') {
+        $errors[] = 'Product name is required.';
+    }
+
+    if ($category_name === '') {
+        $errors[] = 'Category name is required.';
+    }
+
+    if ($base_price === '' || !is_numeric($base_price) || (float)$base_price < 0) {
+        $errors[] = 'Price must be a valid number.';
+    }
+
+    if ($stock_quantity === '' || !ctype_digit((string)$stock_quantity)) {
+        $errors[] = 'Stock quantity must be a valid number.';
+    }
+
+    if ($low_stock_threshold === '' || !ctype_digit((string)$low_stock_threshold)) {
+        $errors[] = 'Low stock threshold must be a valid number.';
+    }
+
+    if (!in_array($status, ['active', 'draft', 'deleted'])) {
+        $errors[] = 'Invalid status.';
+    }
+
+    if (empty($errors)) {
+        try {
+            $pdo->beginTransaction();
+
+            // Find or create category
+            $category_slug = admin_make_slug($category_name);
+
+            $stmt = $pdo->prepare("
+                SELECT category_id
+                FROM categories
+                WHERE slug = :slug
+                LIMIT 1
+            ");
+            $stmt->execute([':slug' => $category_slug]);
+            $category = $stmt->fetch(PDO::FETCH_ASSOC);
+
+            if ($category) {
+                $category_id = $category['category_id'];
+            } else {
+                $category_id = admin_uuidv4();
+
+                $stmt = $pdo->prepare("
+                    INSERT INTO categories
+                    (category_id, parent_id, name, slug, description)
+                    VALUES
+                    (:category_id, NULL, :name, :slug, NULL)
+                ");
+                $stmt->execute([
+                    ':category_id' => $category_id,
+                    ':name' => $category_name,
+                    ':slug' => $category_slug
+                ]);
+            }
+
+            // Update product
+            $slug = admin_make_slug($name);
+
+            $stmt = $pdo->prepare("
+                UPDATE products
+                SET category_id = :category_id,
+                    name = :name,
+                    slug = :slug,
+                    description = :description,
+                    base_price = :base_price,
+                    status = :status
+                WHERE product_id = :product_id
+            ");
+
+            $stmt->execute([
+                ':category_id' => $category_id,
+                ':name' => $name,
+                ':slug' => $slug,
+                ':description' => $description,
+                ':base_price' => (float)$base_price,
+                ':status' => $status,
+                ':product_id' => $product_id
+            ]);
+
+            // Update inventory
+            $stmt = $pdo->prepare("
+                SELECT inventory_id
+                FROM inventory
+                WHERE product_id = :product_id
+                LIMIT 1
+            ");
+            $stmt->execute([':product_id' => $product_id]);
+            $inventory = $stmt->fetch(PDO::FETCH_ASSOC);
+
+            if ($inventory) {
+                $stmt = $pdo->prepare("
+                    UPDATE inventory
+                    SET quantity = :quantity,
+                        low_stock_threshold = :low_stock_threshold,
+                        updated_at = CURRENT_TIMESTAMP
+                    WHERE product_id = :product_id
+                ");
+                $stmt->execute([
+                    ':quantity' => (int)$stock_quantity,
+                    ':low_stock_threshold' => (int)$low_stock_threshold,
+                    ':product_id' => $product_id
+                ]);
+            } else {
+                $stmt = $pdo->prepare("
+                    INSERT INTO inventory
+                    (inventory_id, product_id, quantity, low_stock_threshold, updated_at)
+                    VALUES
+                    (:inventory_id, :product_id, :quantity, :low_stock_threshold, CURRENT_TIMESTAMP)
+                ");
+                $stmt->execute([
+                    ':inventory_id' => admin_uuidv4(),
+                    ':product_id' => $product_id,
+                    ':quantity' => (int)$stock_quantity,
+                    ':low_stock_threshold' => (int)$low_stock_threshold
+                ]);
+            }
+
+            // Update primary image
+            if ($image_url !== '') {
+                $stmt = $pdo->prepare("
+                    SELECT product_image_id
+                    FROM product_images
+                    WHERE product_id = :product_id
+                    AND is_primary = 1
+                    LIMIT 1
+                ");
+                $stmt->execute([':product_id' => $product_id]);
+                $image = $stmt->fetch(PDO::FETCH_ASSOC);
+
+                if ($image) {
+                    $stmt = $pdo->prepare("
+                        UPDATE product_images
+                        SET url = :url
+                        WHERE product_image_id = :product_image_id
+                    ");
+                    $stmt->execute([
+                        ':url' => $image_url,
+                        ':product_image_id' => $image['product_image_id']
+                    ]);
+                } else {
+                    $stmt = $pdo->prepare("
+                        INSERT INTO product_images
+                        (product_image_id, product_id, url, is_primary, sort_order)
+                        VALUES
+                        (:product_image_id, :product_id, :url, 1, 1)
+                    ");
+                    $stmt->execute([
+                        ':product_image_id' => admin_uuidv4(),
+                        ':product_id' => $product_id,
+                        ':url' => $image_url
+                    ]);
+                }
+            }
+
+            // Replace product attributes
+            $stmt = $pdo->prepare("
+                DELETE FROM product_attributes
+                WHERE product_id = :product_id
+            ");
+            $stmt->execute([':product_id' => $product_id]);
+
+            for ($i = 0; $i < count($attribute_names); $i++) {
+                $attr_name = trim($attribute_names[$i]);
+                $attr_value = trim($attribute_values[$i]);
+
+                if ($attr_name === '' || $attr_value === '') {
+                    continue;
+                }
+
+                $stmt = $pdo->prepare("
+                    INSERT INTO product_attributes
+                    (product_attribute_id, product_id, name, value)
+                    VALUES
+                    (:product_attribute_id, :product_id, :name, :value)
+                ");
+
+                $stmt->execute([
+                    ':product_attribute_id' => admin_uuidv4(),
+                    ':product_id' => $product_id,
+                    ':name' => $attr_name,
+                    ':value' => $attr_value
+                ]);
+            }
+
+            $pdo->commit();
+
+            header('Location: edit_product.php?id=' . urlencode($product_id) . '&success=1');
+            exit;
+
+        } catch (PDOException $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+
+            error_log('Edit Product Update Error: ' . $e->getMessage());
+            $errors[] = 'Unable to update product.';
+        }
+    }
+}
+
+// Reload product after possible update/error
+try {
+    $stmt = $pdo->prepare("
+        SELECT
+            p.product_id,
+            p.category_id,
+            p.name,
+            p.slug,
+            p.description,
+            p.base_price,
+            p.status,
+            c.name AS category_name,
+            i.quantity AS stock_quantity,
+            i.low_stock_threshold,
+            pi.url AS image_url
+        FROM products p
+        LEFT JOIN categories c ON p.category_id = c.category_id
+        LEFT JOIN inventory i ON p.product_id = i.product_id
+        LEFT JOIN product_images pi
+            ON p.product_id = pi.product_id
+            AND pi.is_primary = 1
+        WHERE p.product_id = :product_id
+        LIMIT 1
+    ");
+    $stmt->execute([':product_id' => $product_id]);
+    $product = $stmt->fetch(PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    error_log('Edit Product Reload Error: ' . $e->getMessage());
+}
+
+// Load product attributes
+try {
+    $stmt = $pdo->prepare("
+        SELECT product_attribute_id, name, value
+        FROM product_attributes
+        WHERE product_id = :product_id
+        ORDER BY name ASC
+    ");
+    $stmt->execute([':product_id' => $product_id]);
+    $attributes = $stmt->fetchAll(PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    error_log('Load Product Attributes Error: ' . $e->getMessage());
+    $attributes = [];
+}
+
+$page_title = 'Edit Product';
+include '../includes/header.php';
+?>
+
+<div class="container" style="max-width: 800px;">
+    <h1>Edit Product</h1>
+
+    <p>
+        <a href="products.php">&larr; Back to Products</a>
+    </p>
+
+    <?php if (isset($_GET['success']) && $_GET['success'] === '1'): ?>
+        <div class="success">
+            Product updated successfully.
+        </div>
+    <?php endif; ?>
+
+    <?php if (!empty($errors)): ?>
+        <div class="error">
+            <ul>
+                <?php foreach ($errors as $error): ?>
+                    <li><?= e($error) ?></li>
+                <?php endforeach; ?>
+            </ul>
+        </div>
+    <?php endif; ?>
+
+    <form method="POST" action="edit_product.php?id=<?= e($product_id) ?>">
+        <?php if (isset($_SESSION['csrf_token'])): ?>
+            <input type="hidden" name="csrf_token" value="<?= e($_SESSION['csrf_token']) ?>">
+        <?php endif; ?>
+
+        <p>
+            <label>Product Name</label>
+            <input 
+                type="text" 
+                name="name" 
+                value="<?= e($product['name']) ?>" 
+                required
+            >
+        </p>
+
+        <p>
+            <label>Category Name</label>
+            <input 
+                type="text" 
+                name="category_name" 
+                value="<?= e($product['category_name']) ?>" 
+                required
+            >
+        </p>
+
+        <p>
+            <label>Description</label>
+            <textarea 
+                name="description" 
+                rows="5"
+            ><?= e($product['description']) ?></textarea>
+        </p>
+
+        <p>
+            <label>Price</label>
+            <input 
+                type="number" 
+                name="base_price" 
+                value="<?= e($product['base_price']) ?>" 
+                min="0"
+                step="0.01"
+                required
+            >
+        </p>
+
+        <p>
+            <label>Stock Quantity</label>
+            <input 
+                type="number" 
+                name="stock_quantity" 
+                value="<?= e($product['stock_quantity'] ?? 0) ?>" 
+                min="0"
+                required
+            >
+        </p>
+
+        <p>
+            <label>Low Stock Threshold</label>
+            <input 
+                type="number" 
+                name="low_stock_threshold" 
+                value="<?= e($product['low_stock_threshold'] ?? 5) ?>" 
+                min="0"
+                required
+            >
+        </p>
+
+        <p>
+            <label>Image URL</label>
+            <input 
+                type="text" 
+                name="image_url" 
+                value="<?= e($product['image_url']) ?>" 
+            >
+        </p>
+
+        <?php if (!empty($product['image_url'])): ?>
+            <p>
+                <img src="../<?= e($product['image_url']) ?>" width="120" alt="Product Image">
+            </p>
+        <?php endif; ?>
+
+        <p>
+            <label>Status</label>
+            <select name="status">
+                <?php foreach (['active', 'draft', 'deleted'] as $status): ?>
+                    <option value="<?= e($status) ?>" <?= $product['status'] === $status ? 'selected' : '' ?>>
+                        <?= e($status) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </p>
+
+        <div class="card" style="margin-top: 30px;">
+            <h3>Product Attributes</h3>
+            <p style="font-size: 13px; color: #666; margin-bottom: 15px;">
+                Add product specifications such as color, material, compatibility, wattage, cable length, battery life, or waterproof rating.
+            </p>
+
+            <div id="attributes-container">
+                <?php if (!empty($attributes)): ?>
+                    <?php foreach ($attributes as $attr): ?>
+                        <div class="attribute-row">
+                            <input 
+                                type="text" 
+                                name="attribute_name[]" 
+                                value="<?= e($attr['name']) ?>" 
+                                placeholder="Attribute name"
+                            >
+
+                            <input 
+                                type="text" 
+                                name="attribute_value[]" 
+                                value="<?= e($attr['value']) ?>" 
+                                placeholder="Attribute value"
+                            >
+
+                            <button 
+                                type="button" 
+                                onclick="removeAttributeRow(this)"
+                                class="btn btn-danger"
+                            >
+                                Remove
+                            </button>
+                        </div>
+                    <?php endforeach; ?>
+                <?php else: ?>
+                    <div class="attribute-row">
+                        <input 
+                            type="text" 
+                            name="attribute_name[]" 
+                            placeholder="Attribute name"
+                        >
+
+                        <input 
+                            type="text" 
+                            name="attribute_value[]" 
+                            placeholder="Attribute value"
+                        >
+
+                        <button 
+                            type="button" 
+                            onclick="removeAttributeRow(this)"
+                            class="btn btn-danger"
+                        >
+                            Remove
+                        </button>
+                    </div>
+                <?php endif; ?>
+            </div>
+
+            <button 
+                type="button" 
+                onclick="addAttributeRow()"
+                class="btn btn-secondary"
+                style="margin-top: 5px;"
+            >
+                Add Attribute
+            </button>
+        </div>
+
+        <button 
+            type="submit"
+            class="btn btn-primary"
+            style="width: 100%; font-weight: bold; font-size: 16px; margin-top: 20px;"
+        >
+            Update Product
+        </button>
+    </form>
+</div>
+
+<script>
+function addAttributeRow() {
+    const container = document.getElementById('attributes-container');
+
+    const row = document.createElement('div');
+    row.className = 'attribute-row';
+
+    row.innerHTML = `
+        <input 
+            type="text" 
+            name="attribute_name[]" 
+            placeholder="Attribute name"
+        >
+
+        <input 
+            type="text" 
+            name="attribute_value[]" 
+            placeholder="Attribute value"
+        >
+
+        <button 
+            type="button" 
+            onclick="removeAttributeRow(this)"
+            class="btn btn-danger"
+        >
+            Remove
+        </button>
+    `;
+
+    container.appendChild(row);
+}
+
+function removeAttributeRow(button) {
+    const row = button.closest('.attribute-row');
+
+    if (row) {
+        row.remove();
+    }
+}
+</script>
+
+<?php include '../includes/footer.php'; ?>
