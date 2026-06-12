@@ -1,6 +1,5 @@
 <?php
 
-
 //Function: User Registration with secure backend validation and PDO prepared statements
 
 

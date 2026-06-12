@@ -229,7 +229,7 @@ include 'includes/header.php';
 
                 <div style="margin-bottom: 12px;">
                     <label style="display: block; margin-bottom: 4px; font-size: 14px;">Country</label>
-                    <input type="text" name="country" value="Vietnam" style="width: 100%; padding: 6px; box-sizing: border-box;" required>
+                    <input type="text" name="country" value="Taiwan" style="width: 100%; padding: 6px; box-sizing: border-box;" required>
                 </div>
 
                 <div style="margin-bottom: 15px;">
