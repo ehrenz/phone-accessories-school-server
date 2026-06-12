@@ -1,6 +1,13 @@
 SET FOREIGN_KEY_CHECKS = 0;
 
-CREATE TABLE IF NOT EXISTS `addresses` (
+-- Re-importing this file rebuilds the schema and deletes all existing data.
+-- Views must be removed before their underlying tables.
+DROP VIEW IF EXISTS `v_product_details`;
+DROP VIEW IF EXISTS `v_product_list`;
+DROP VIEW IF EXISTS `v_user_profiles`;
+
+DROP TABLE IF EXISTS `addresses`;
+CREATE TABLE `addresses` (
   `address_id` VARCHAR(36) PRIMARY KEY,
   `user_id` VARCHAR(36) NOT NULL,
   `label` VARCHAR(255), -- e.g. Home, Work
@@ -11,7 +18,9 @@ CREATE TABLE IF NOT EXISTS `addresses` (
   `is_default` INTEGER,
   FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`)
 );
-CREATE TABLE IF NOT EXISTS `cart_items` (
+
+DROP TABLE IF EXISTS `cart_items`;
+CREATE TABLE `cart_items` (
   `cart_item_id` VARCHAR(36) PRIMARY KEY,
   `cart_id` VARCHAR(36) NOT NULL,
   `product_id` VARCHAR(36) NOT NULL,
@@ -20,14 +29,18 @@ CREATE TABLE IF NOT EXISTS `cart_items` (
   FOREIGN KEY (`cart_id`) REFERENCES `carts` (`cart_id`),
   FOREIGN KEY (`product_id`) REFERENCES `products` (`product_id`)
 );
-CREATE TABLE IF NOT EXISTS `carts` (
+
+DROP TABLE IF EXISTS `carts`;
+CREATE TABLE `carts` (
   `cart_id` VARCHAR(36) PRIMARY KEY,
   `user_id` VARCHAR(36) UNIQUE NOT NULL,
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP,
   FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`)
 );
-CREATE TABLE IF NOT EXISTS `categories` (
+
+DROP TABLE IF EXISTS `categories`;
+CREATE TABLE `categories` (
   `category_id` VARCHAR(36) PRIMARY KEY,
   `parent_id` VARCHAR(36),
   `name` VARCHAR(255) NOT NULL,
@@ -35,7 +48,9 @@ CREATE TABLE IF NOT EXISTS `categories` (
   `description` VARCHAR(255),
   FOREIGN KEY (`parent_id`) REFERENCES `categories` (`category_id`)
 );
-CREATE TABLE IF NOT EXISTS `coupons` (
+
+DROP TABLE IF EXISTS `coupons`;
+CREATE TABLE `coupons` (
   `coupon_id` VARCHAR(36) PRIMARY KEY,
   `code` VARCHAR(255) UNIQUE NOT NULL,
   `discount_type` VARCHAR(255), -- percentage, fixed
@@ -43,7 +58,9 @@ CREATE TABLE IF NOT EXISTS `coupons` (
   `expires_at` TIMESTAMP,
   `active` INTEGER
 );
-CREATE TABLE IF NOT EXISTS `inventory` (
+
+DROP TABLE IF EXISTS `inventory`;
+CREATE TABLE `inventory` (
   `inventory_id` VARCHAR(36) PRIMARY KEY,
   `product_id` VARCHAR(36) UNIQUE NOT NULL,
   `quantity` INTEGER NOT NULL,
@@ -51,7 +68,9 @@ CREATE TABLE IF NOT EXISTS `inventory` (
   `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (`product_id`) REFERENCES `products` (`product_id`)
 );
-CREATE TABLE IF NOT EXISTS `order_items` (
+
+DROP TABLE IF EXISTS `order_items`;
+CREATE TABLE `order_items` (
   `order_item_id` VARCHAR(36) PRIMARY KEY,
   `order_id` VARCHAR(36) NOT NULL,
   `product_id` VARCHAR(36) NOT NULL,
@@ -60,7 +79,9 @@ CREATE TABLE IF NOT EXISTS `order_items` (
   FOREIGN KEY (`order_id`) REFERENCES `orders` (`order_id`),
   FOREIGN KEY (`product_id`) REFERENCES `products` (`product_id`)
 );
-CREATE TABLE IF NOT EXISTS `orders` (
+
+DROP TABLE IF EXISTS `orders`;
+CREATE TABLE `orders` (
   `order_id` VARCHAR(36) PRIMARY KEY,
   `user_id` VARCHAR(36) NOT NULL,
   `address_id` VARCHAR(36) NOT NULL,
@@ -75,7 +96,9 @@ CREATE TABLE IF NOT EXISTS `orders` (
   FOREIGN KEY (`address_id`) REFERENCES `addresses` (`address_id`),
   FOREIGN KEY (`coupon_id`) REFERENCES `coupons` (`coupon_id`)
 );
-CREATE TABLE IF NOT EXISTS `payments` (
+
+DROP TABLE IF EXISTS `payments`;
+CREATE TABLE `payments` (
   `payment_id` VARCHAR(36) PRIMARY KEY,
   `order_id` VARCHAR(36) NOT NULL,
   `payment_method` VARCHAR(255) NOT NULL, -- credit_card, bank_transfer, etc.
@@ -85,14 +108,18 @@ CREATE TABLE IF NOT EXISTS `payments` (
   `paid_at` TIMESTAMP, `refund_amount` REAL, `refund_at` TIMESTAMP,
   FOREIGN KEY (`order_id`) REFERENCES `orders` (`order_id`)
 );
-CREATE TABLE IF NOT EXISTS `product_attributes` (
+
+DROP TABLE IF EXISTS `product_attributes`;
+CREATE TABLE `product_attributes` (
   `product_attribute_id` VARCHAR(36) PRIMARY KEY,
   `product_id` VARCHAR(36) NOT NULL,
   `name` VARCHAR(255), -- e.g. Color, Material
   `value` VARCHAR(255),
   FOREIGN KEY (`product_id`) REFERENCES `products` (`product_id`)
 );
-CREATE TABLE IF NOT EXISTS `product_images` (
+
+DROP TABLE IF EXISTS `product_images`;
+CREATE TABLE `product_images` (
   `product_image_id` VARCHAR(36) PRIMARY KEY,
   `product_id` VARCHAR(36) NOT NULL,
   `url` VARCHAR(255) NOT NULL,
@@ -100,7 +127,9 @@ CREATE TABLE IF NOT EXISTS `product_images` (
   `sort_order` INTEGER,
   FOREIGN KEY (`product_id`) REFERENCES `products` (`product_id`)
 );
-CREATE TABLE IF NOT EXISTS `products` (
+
+DROP TABLE IF EXISTS `products`;
+CREATE TABLE `products` (
   `product_id` VARCHAR(36) PRIMARY KEY,
   `category_id` VARCHAR(36) NOT NULL,
   `name` VARCHAR(255) NOT NULL,
@@ -111,7 +140,9 @@ CREATE TABLE IF NOT EXISTS `products` (
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (`category_id`) REFERENCES `categories` (`category_id`)
 );
-CREATE TABLE IF NOT EXISTS `reviews` (
+
+DROP TABLE IF EXISTS `reviews`;
+CREATE TABLE `reviews` (
   `review_id` VARCHAR(36) PRIMARY KEY,
   `user_id` VARCHAR(36) NOT NULL,
   `product_id` VARCHAR(36) NOT NULL,
@@ -126,7 +157,9 @@ CREATE TABLE IF NOT EXISTS `reviews` (
   FOREIGN KEY (`order_id`) REFERENCES `orders` (`order_id`),
   FOREIGN KEY (`order_item_id`) REFERENCES `order_items` (`order_item_id`)
 );
-CREATE TABLE IF NOT EXISTS `users` (
+
+DROP TABLE IF EXISTS `users`;
+CREATE TABLE `users` (
   `user_id` VARCHAR(36) PRIMARY KEY,
   `email` VARCHAR(255) UNIQUE NOT NULL,
   `password_hash` VARCHAR(255) NOT NULL,
@@ -143,22 +176,5 @@ CREATE TABLE IF NOT EXISTS `users` (
 
 set foreign_key_checks = 1;
 
-create or replace view `v_user_profiles` as
-select 
-  u.user_id, 
-  u.email, 
-  u.full_name, 
-  u.phone, 
-  u.role, 
-  u.status, 
-  u.created_at,
-  a.address_id,
-  a.label as address_label,
-  a.street,
-  a.city,
-  a.country,
-  a.postal_code
-from `users` u
-left join `addresses` a on u.user_id = a.user_id and a.is_default = 1;
 
 

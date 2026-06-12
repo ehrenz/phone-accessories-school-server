@@ -19,10 +19,10 @@ This document outlines the development tasks required to implement the system us
 - [x] Implement Address Management (`addresses.php`): Full CRUD logic directly mapping to the `addresses` table, with logic to toggle the `is_default` flag.
 
 ## Phase 3: Catalog & Search (File-Based: `products.php`, `product_detail.php`)
-- [ ] **Database View Creation:** Create `v_product_list` and `v_product_details` views to seamlessly encapsulate massive `JOIN`s across `products`, `categories`, `product_images`, `product_attributes`, and average `reviews`.
-- [ ] Build Homepage (`index.php`): Query featured products cleanly via `SELECT * FROM v_product_list LIMIT 8`.
-- [ ] Build Product Listing (`products.php`): Fetch active listings using `SELECT * FROM v_product_list`. Dynamically append `WHERE name LIKE ?` or `WHERE category_id = ?` based on GET parameters.
-- [ ] Build Product Details (`product_detail.php`): Render the complete Product Detail Page cleanly using `SELECT * FROM v_product_details WHERE product_id = ?`.
+- [x] **Database View Creation:** Create `v_product_list` and `v_product_details` views to seamlessly encapsulate massive `JOIN`s across `products`, `categories`, `product_images`, `product_attributes`, and average `reviews`.
+- [x] Build Homepage (`index.php`): Query featured products cleanly via `SELECT * FROM v_product_list LIMIT 8`.
+- [x] Build Product Listing (`products.php`): Fetch active listings using `SELECT * FROM v_product_list`. Dynamically append `WHERE name LIKE ?` or `WHERE category_id = ?` based on GET parameters.
+- [x] Build Product Details (`product_detail.php`): Render the complete Product Detail Page cleanly using `v_product_details` and a prepared product ID parameter.
 
 ## Phase 4: Database-Backed Shopping Cart (File-Based: `cart.php`, `cart_action.php`)
 - [ ] **Database View Creation:** Create `v_cart_items` view joining `cart_items`, `products`, and `product_images`.
