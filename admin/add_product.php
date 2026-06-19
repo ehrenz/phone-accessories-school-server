@@ -31,8 +31,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $description = trim($_POST['description'] ?? '');
         $base_price = trim($_POST['base_price'] ?? '');
         $quantity = trim($_POST['quantity'] ?? '');
-        $image_url = trim($_POST['image_url'] ?? '');
         $status = trim($_POST['status'] ?? 'active');
+
+        $image_url = '';
 
         $attribute_names = $_POST['attribute_name'] ?? [];
         $attribute_values = $_POST['attribute_value'] ?? [];
@@ -55,6 +56,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if (!in_array($status, ['active', 'draft', 'deleted'])) {
             $errors[] = 'Invalid product status.';
+        }
+
+        // 處理圖片上傳
+        if (empty($errors) && isset($_FILES['image_url']) && $_FILES['image_url']['error'] === UPLOAD_ERR_OK) {
+            $fileTmpPath = $_FILES['image_url']['tmp_name'];
+            $fileName = $_FILES['image_url']['name'];
+            
+            $allowedExtensions = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
+            $fileExtension = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
+
+            if (in_array($fileExtension, $allowedExtensions)) {
+                $newFileName = uniqid() . '_' . bin2hex(random_bytes(4)) . '.' . $fileExtension;
+                
+                // 實體儲存路徑
+                $uploadFileDir = '../uploads/'; 
+                
+                if (!is_dir($uploadFileDir)) {
+                    mkdir($uploadFileDir, 0755, true);
+                }
+
+                $dest_path = $uploadFileDir . $newFileName;
+
+                if (move_uploaded_file($fileTmpPath, $dest_path)) {
+                    // 資料庫儲存路徑
+                    $image_url = 'uploads/' . $newFileName;
+                } else {
+                    $errors[] = 'Failed to move uploaded file. Check directory permissions.';
+                }
+            } else {
+                $errors[] = 'Invalid file extension. Allowed types: ' . implode(', ', $allowedExtensions);
+            }
+        } elseif (isset($_FILES['image_url']) && $_FILES['image_url']['error'] !== UPLOAD_ERR_NO_FILE) {
+            $errors[] = 'Image upload error code: ' . $_FILES['image_url']['error'];
         }
 
         if (empty($errors)) {
@@ -127,7 +161,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ]);
                 }
 
-                // Insert product attributes
                 for ($i = 0; $i < count($attribute_names); $i++) {
                     $attr_name = trim($attribute_names[$i]);
                     $attr_value = trim($attribute_values[$i]);
@@ -154,6 +187,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $pdo->commit();
 
                 $success_message = 'Product added successfully!';
+                
+                // 【修正】保留 $saved_image_url 用於前台成功後的畫面呈現，其他欄位正常清空
+                $saved_image_url = $image_url; 
                 $name = $category_name = $description = $base_price = $quantity = $image_url = '';
                 $status = 'active';
 
@@ -186,12 +222,18 @@ include '../includes/header.php';
     <?php endif; ?>
 
     <?php if ($success_message): ?>
-        <div class="success">
-            <?= e($success_message) ?>
+        <div class="success" style="margin-bottom: 20px;">
+            <p><?= e($success_message) ?></p>
+            <?php if (!empty($saved_image_url)): ?>
+                <div style="margin-top: 10px;">
+                    <p style="font-size: 13px; color: #666;">Uploaded Image:</p>
+                    <img src="../<?= e($saved_image_url) ?>" width="150" style="border: 1px solid #ddd; padding: 5px; border-radius: 4px;" alt="Uploaded Product">
+                </div>
+            <?php endif; ?>
         </div>
     <?php endif; ?>
 
-    <form method="POST" action="add_product.php">
+    <form method="POST" action="add_product.php" enctype="multipart/form-data">
         <input type="hidden" name="csrf_token" value="<?= e($_SESSION['csrf_token']) ?>">
 
         <p>
@@ -220,8 +262,18 @@ include '../includes/header.php';
         </p>
 
         <p>
-            <label>Image URL</label>
-            <input type="text" name="image_url" value="<?= e($image_url ?? '') ?>" placeholder="https://...">
+            <label>Product Image (從電腦上傳)</label>
+            <input 
+                type="file" 
+                name="image_url" 
+                id="image_input"
+                accept="image/*"
+                onchange="previewImage(this)"
+            >
+            <div id="local-preview-container" style="margin-top: 10px; display: none;">
+                <p style="font-size: 13px; color: #666;">Preview:</p>
+                <img id="local-preview" width="150" style="border: 1px solid #ddd; padding: 5px; border-radius: 4px;">
+            </div>
         </p>
 
         <p>
@@ -280,51 +332,4 @@ include '../includes/header.php';
         >
             Add Product
         </button>
-    </form>
-</div>
-
-<script>
-function addAttributeRow() {
-    const container = document.getElementById('attributes-container');
-
-    const row = document.createElement('div');
-    row.className = 'attribute-row';
-
-    row.innerHTML = `
-        <input 
-            type="text" 
-            name="attribute_name[]" 
-            placeholder="Attribute name"
-        >
-
-        <input 
-            type="text" 
-            name="attribute_value[]" 
-            placeholder="Attribute value"
-        >
-
-        <button 
-            type="button" 
-            onclick="removeAttributeRow(this)"
-            class="btn btn-danger"
-        >
-            Remove
-        </button>
-    `;
-
-    container.appendChild(row);
-}
-
-function removeAttributeRow(button) {
-    const row = button.closest('.attribute-row');
-
-    if (row && document.querySelectorAll('.attribute-row').length > 1) {
-        row.remove();
-    } else if (row) {
-        // Just clear inputs if it's the last row
-        row.querySelectorAll('input').forEach(input => input.value = '');
-    }
-}
-</script>
-
-<?php include '../includes/footer.php'; ?>
+    </form

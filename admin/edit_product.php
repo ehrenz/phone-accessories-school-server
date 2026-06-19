@@ -6,14 +6,16 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
     exit;
 }
 
-function admin_uuidv4() {
+function admin_uuidv4()
+{
     $data = random_bytes(16);
     $data[6] = chr(ord($data[6]) & 0x0f | 0x40);
     $data[8] = chr(ord($data[8]) & 0x3f | 0x80);
     return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($data), 4));
 }
 
-function admin_make_slug($text) {
+function admin_make_slug($text)
+{
     $text = strtolower(trim($text));
     $text = preg_replace('/[^a-z0-9]+/', '-', $text);
     $text = trim($text, '-');
@@ -83,7 +85,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $status = $_POST['status'] ?? 'active';
     $stock_quantity = trim($_POST['stock_quantity'] ?? '');
     $low_stock_threshold = trim($_POST['low_stock_threshold'] ?? '');
-    $image_url = trim($_POST['image_url'] ?? '');
+    
+    // 【修改】預設圖片路徑為原本隱藏欄位傳過來的舊圖路徑（如果沒上傳新圖就沿用）
+    $image_url = trim($_POST['existing_image'] ?? '');
 
     $attribute_names = $_POST['attribute_name'] ?? [];
     $attribute_values = $_POST['attribute_value'] ?? [];
@@ -96,15 +100,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = 'Category name is required.';
     }
 
-    if ($base_price === '' || !is_numeric($base_price) || (float)$base_price < 0) {
+    if ($base_price === '' || !is_numeric($base_price) || (float) $base_price < 0) {
         $errors[] = 'Price must be a valid number.';
     }
 
-    if ($stock_quantity === '' || !ctype_digit((string)$stock_quantity)) {
+    if ($stock_quantity === '' || !ctype_digit((string) $stock_quantity)) {
         $errors[] = 'Stock quantity must be a valid number.';
     }
 
-    if ($low_stock_threshold === '' || !ctype_digit((string)$low_stock_threshold)) {
+    if ($low_stock_threshold === '' || !ctype_digit((string) $low_stock_threshold)) {
         $errors[] = 'Low stock threshold must be a valid number.';
     }
 
@@ -112,6 +116,44 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = 'Invalid status.';
     }
 
+    // 【新增】處理檔案上傳的驗證邏輯
+    if (empty($errors) && isset($_FILES['image_url']) && $_FILES['image_url']['error'] === UPLOAD_ERR_OK) {
+        $fileTmpPath = $_FILES['image_url']['tmp_name'];
+        $fileName = $_FILES['image_url']['name'];
+        
+        $allowedExtensions = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
+        $fileExtension = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
+
+        if (in_array($fileExtension, $allowedExtensions)) {
+            // 生成唯一檔名，避免重複
+            $newFileName = uniqid() . '_' . bin2hex(random_bytes(4)) . '.' . $fileExtension;
+            
+            // 設定存放圖片的實體資料夾路徑 (根據你的專案結構，假設在上一層的 uploads 內)
+            $uploadFileDir = '../uploads/'; 
+            
+            // 如果資料夾不存在就自動建立
+            if (!is_dir($uploadFileDir)) {
+                mkdir($uploadFileDir, 0755, true);
+            }
+
+            $dest_path = $uploadFileDir . $newFileName;
+
+            // 將暫存檔搬移到目標資料夾
+            if (move_uploaded_file($fileTmpPath, $dest_path)) {
+                // 上傳成功，更新資料庫要填入的相對路徑路徑
+                $image_url = 'uploads/' . $newFileName;
+            } else {
+                $errors[] = 'Failed to move uploaded file. Check directory permissions.';
+            }
+        } else {
+            $errors[] = 'Invalid file extension. Allowed types: ' . implode(', ', $allowedExtensions);
+        }
+    } elseif (isset($_FILES['image_url']) && $_FILES['image_url']['error'] !== UPLOAD_ERR_NO_FILE) {
+        // 如果使用者有選檔案，但上傳過程發生其他錯誤（例如檔案太大之類的）
+        $errors[] = 'Image upload error code: ' . $_FILES['image_url']['error'];
+    }
+
+    // 執行資料庫寫入
     if (empty($errors)) {
         try {
             $pdo->beginTransaction();
@@ -165,7 +207,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ':name' => $name,
                 ':slug' => $slug,
                 ':description' => $description,
-                ':base_price' => (float)$base_price,
+                ':base_price' => (float) $base_price,
                 ':status' => $status,
                 ':product_id' => $product_id
             ]);
@@ -189,8 +231,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     WHERE product_id = :product_id
                 ");
                 $stmt->execute([
-                    ':quantity' => (int)$stock_quantity,
-                    ':low_stock_threshold' => (int)$low_stock_threshold,
+                    ':quantity' => (int) $stock_quantity,
+                    ':low_stock_threshold' => (int) $low_stock_threshold,
                     ':product_id' => $product_id
                 ]);
             } else {
@@ -203,12 +245,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt->execute([
                     ':inventory_id' => admin_uuidv4(),
                     ':product_id' => $product_id,
-                    ':quantity' => (int)$stock_quantity,
-                    ':low_stock_threshold' => (int)$low_stock_threshold
+                    ':quantity' => (int) $stock_quantity,
+                    ':low_stock_threshold' => (int) $low_stock_threshold
                 ]);
             }
 
-            // Update primary image
+            // Update primary image 
+            // 【說明】這裡不用動，因為上面上傳成功後已經把新路徑塞給 $image_url 了
             if ($image_url !== '') {
                 $stmt = $pdo->prepare("
                     SELECT product_image_id
@@ -363,81 +406,61 @@ include '../includes/header.php';
         </div>
     <?php endif; ?>
 
-    <form method="POST" action="edit_product.php?id=<?= e($product_id) ?>">
+    <form method="POST" action="edit_product.php?id=<?= e($product_id) ?>" enctype="multipart/form-data">
         <?php if (isset($_SESSION['csrf_token'])): ?>
             <input type="hidden" name="csrf_token" value="<?= e($_SESSION['csrf_token']) ?>">
         <?php endif; ?>
 
         <p>
             <label>Product Name</label>
-            <input 
-                type="text" 
-                name="name" 
-                value="<?= e($product['name']) ?>" 
-                required
-            >
+            <input type="text" name="name" value="<?= e($product['name']) ?>" required>
         </p>
 
         <p>
             <label>Category Name</label>
-            <input 
-                type="text" 
-                name="category_name" 
-                value="<?= e($product['category_name']) ?>" 
-                required
-            >
+            <input type="text" name="category_name" value="<?= e($product['category_name']) ?>" required>
         </p>
 
         <p>
             <label>Description</label>
-            <textarea 
-                name="description" 
-                rows="5"
-            ><?= e($product['description']) ?></textarea>
+            <textarea name="description" rows="5"><?= e($product['description']) ?></textarea>
         </p>
 
         <p>
             <label>Price</label>
-            <input 
-                type="number" 
-                name="base_price" 
-                value="<?= e($product['base_price']) ?>" 
-                min="0"
-                step="0.01"
-                required
-            >
+            <input type="number" name="base_price" value="<?= e($product['base_price']) ?>" min="0" step="0.01"
+                required>
         </p>
 
         <p>
             <label>Stock Quantity</label>
-            <input 
-                type="number" 
-                name="stock_quantity" 
-                value="<?= e($product['stock_quantity'] ?? 0) ?>" 
-                min="0"
-                required
-            >
+            <input type="number" name="stock_quantity" value="<?= e($product['stock_quantity'] ?? 0) ?>" min="0"
+                required>
         </p>
 
         <p>
             <label>Low Stock Threshold</label>
-            <input 
-                type="number" 
-                name="low_stock_threshold" 
-                value="<?= e($product['low_stock_threshold'] ?? 5) ?>" 
-                min="0"
-                required
-            >
+            <input type="number" name="low_stock_threshold" value="<?= e($product['low_stock_threshold'] ?? 5) ?>"
+                min="0" required>
         </p>
 
+        <?php if (isset($_SESSION['csrf_token'])): ?>
+            <input type="hidden" name="csrf_token" value="<?= e($_SESSION['csrf_token']) ?>">
+        <?php endif; ?>
+
         <p>
-            <label>Image URL</label>
-            <input 
-                type="text" 
-                name="image_url" 
-                value="<?= e($product['image_url']) ?>" 
-            >
+            <label>Upload Product Image (從電腦上傳)</label>
+            <input type="file" name="image_url" accept="image/*">
         </p>
+
+        <?php if (!empty($product['image_url'])): ?>
+            <p style="margin-top: -10px;">
+                <span style="font-size: 12px; color: #666;">Current Image:</span><br>
+                <img src="../<?= e($product['image_url']) ?>" width="120" alt="Product Image"
+                    style="border: 1px solid #ddd; padding: 5px;">
+                <input type="hidden" name="existing_image" value="<?= e($product['image_url']) ?>">
+            </p>
+        <?php endif; ?>
 
         <?php if (!empty($product['image_url'])): ?>
             <p>
@@ -459,89 +482,58 @@ include '../includes/header.php';
         <div class="card" style="margin-top: 30px;">
             <h3>Product Attributes</h3>
             <p style="font-size: 13px; color: #666; margin-bottom: 15px;">
-                Add product specifications such as color, material, compatibility, wattage, cable length, battery life, or waterproof rating.
+                Add product specifications such as color, material, compatibility, wattage, cable length, battery life,
+                or waterproof rating.
             </p>
 
             <div id="attributes-container">
                 <?php if (!empty($attributes)): ?>
                     <?php foreach ($attributes as $attr): ?>
                         <div class="attribute-row">
-                            <input 
-                                type="text" 
-                                name="attribute_name[]" 
-                                value="<?= e($attr['name']) ?>" 
-                                placeholder="Attribute name"
-                            >
+                            <input type="text" name="attribute_name[]" value="<?= e($attr['name']) ?>"
+                                placeholder="Attribute name">
 
-                            <input 
-                                type="text" 
-                                name="attribute_value[]" 
-                                value="<?= e($attr['value']) ?>" 
-                                placeholder="Attribute value"
-                            >
+                            <input type="text" name="attribute_value[]" value="<?= e($attr['value']) ?>"
+                                placeholder="Attribute value">
 
-                            <button 
-                                type="button" 
-                                onclick="removeAttributeRow(this)"
-                                class="btn btn-danger"
-                            >
+                            <button type="button" onclick="removeAttributeRow(this)" class="btn btn-danger">
                                 Remove
                             </button>
                         </div>
                     <?php endforeach; ?>
                 <?php else: ?>
                     <div class="attribute-row">
-                        <input 
-                            type="text" 
-                            name="attribute_name[]" 
-                            placeholder="Attribute name"
-                        >
+                        <input type="text" name="attribute_name[]" placeholder="Attribute name">
 
-                        <input 
-                            type="text" 
-                            name="attribute_value[]" 
-                            placeholder="Attribute value"
-                        >
+                        <input type="text" name="attribute_value[]" placeholder="Attribute value">
 
-                        <button 
-                            type="button" 
-                            onclick="removeAttributeRow(this)"
-                            class="btn btn-danger"
-                        >
+                        <button type="button" onclick="removeAttributeRow(this)" class="btn btn-danger">
                             Remove
                         </button>
                     </div>
                 <?php endif; ?>
             </div>
 
-            <button 
-                type="button" 
-                onclick="addAttributeRow()"
-                class="btn btn-secondary"
-                style="margin-top: 5px;"
-            >
+            <button type="button" onclick="addAttributeRow()" class="btn btn-secondary" style="margin-top: 5px;">
                 Add Attribute
             </button>
         </div>
 
-        <button 
-            type="submit"
-            class="btn btn-primary"
-            style="width: 100%; font-weight: bold; font-size: 16px; margin-top: 20px;"
-        >
+        <button type="submit" class="btn btn-primary"
+            style="width: 100%; font-weight: bold; font-size: 16px; margin-top: 20px;">
             Update Product
         </button>
     </form>
 </div>
 
 <script>
-function addAttributeRow() {
-    const container = document.getElementById('attributes-container');
+    function addAttributeRow() {
+        const container = document.getElementById('attributes-container');
 
-    const row = document.createElement('div');
-    row.className = 'attribute-row';
+        const row = document.createElement('div');
+        row.className = 'attribute-row';
 
-    row.innerHTML = `
+        row.innerHTML = `
         <input 
             type="text" 
             name="attribute_name[]" 
@@ -563,16 +555,16 @@ function addAttributeRow() {
         </button>
     `;
 
-    container.appendChild(row);
-}
-
-function removeAttributeRow(button) {
-    const row = button.closest('.attribute-row');
-
-    if (row) {
-        row.remove();
+        container.appendChild(row);
     }
-}
+
+    function removeAttributeRow(button) {
+        const row = button.closest('.attribute-row');
+
+        if (row) {
+            row.remove();
+        }
+    }
 </script>
 
 <?php include '../includes/footer.php'; ?>
