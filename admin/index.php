@@ -5,31 +5,54 @@ $page_title = 'Admin Dashboard';
 include '../includes/header.php';
 ?>
 
-<div style="max-width: 900px; margin: 40px auto; font-family: sans-serif;">
-    <h1>Admin Dashboard</h1>
-    <p>Welcome to the backend management area.</p>
+<div class="admin-dashboard">
+    <section class="admin-hero">
+        <p class="admin-eyebrow">PAS Backend</p>
+        <h1>Admin Dashboard</h1>
+        <p>Manage products, stock, orders, reviews, and customer access from one clean workspace.</p>
+    </section>
 
-    <div style="display: flex; flex-wrap: wrap; gap: 20px; margin-top: 30px;">
-        <a href="products.php" style="background: #007bff; color: white; padding: 15px 20px; text-decoration: none; border-radius: 5px;">
-            Manage Products
+    <section class="admin-action-grid">
+        <a href="products.php" class="admin-action-card">
+            <span>Products</span>
+            <strong>Manage Products</strong>
         </a>
 
-        <a href="inventory.php" style="background: #ffc107; color: #111; padding: 15px 20px; text-decoration: none; border-radius: 5px;">
-            Inventory Warnings
+        <a href="categories.php" class="admin-action-card">
+            <span>Categories</span>
+            <strong>Category Management</strong>
         </a>
 
-        <a href="orders.php" style="background: #17a2b8; color: white; padding: 15px 20px; text-decoration: none; border-radius: 5px;">
-            Manage Orders
+        <a href="inventory.php" class="admin-action-card">
+            <span>Inventory</span>
+            <strong>Inventory Warnings</strong>
         </a>
 
-        <a href="reviews.php" style="background: #6f42c1; color: white; padding: 15px 20px; text-decoration: none; border-radius: 5px;">
-            Review Moderation
+        <a href="orders.php" class="admin-action-card">
+            <span>Orders</span>
+            <strong>Manage Orders</strong>
         </a>
 
-        <a href="../index.php" style="background: #6c757d; color: white; padding: 15px 20px; text-decoration: none; border-radius: 5px;">
-            Back to Shop
+        <a href="reviews.php" class="admin-action-card">
+            <span>Reviews</span>
+            <strong>Review Moderation</strong>
         </a>
-    </div>
+
+        <a href="users.php" class="admin-action-card">
+            <span>Users</span>
+            <strong>Customer Management</strong>
+        </a>
+
+        <a href="../index.php" class="admin-action-card admin-action-card-muted">
+            <span>Storefront</span>
+            <strong>Shop</strong>
+        </a>
+
+        <a href="../logout.php" class="admin-action-card admin-action-card-muted" data-logout-open>
+            <span>Session</span>
+            <strong>Logout</strong>
+        </a>
+    </section>
 </div>
 
 <?php include '../includes/footer.php'; ?>

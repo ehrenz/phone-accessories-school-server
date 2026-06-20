@@ -123,10 +123,6 @@ include '../includes/header.php';
 <div class="container">
     <h1>Inventory Management</h1>
 
-    <p>
-        <a href="index.php">&larr; Back to Dashboard</a>
-    </p>
-
     <?php if (!empty($errors)): ?>
         <div class="error">
             <ul>

@@ -1,4 +1,25 @@
 <?php
+require_once 'includes/init.php';
+
+if (!isset($_SESSION['user_id'])) {
+    $page_title = 'Shopping Cart';
+    include 'includes/header.php';
+    ?>
+
+    <div class="container">
+        <div class="login-required-card">
+            <h1>Login Required</h1>
+            <p>To view your cart, please log in first.</p>
+            <button type="button" class="btn" data-login-open>Login Now</button>
+            <a href="register.php" class="btn btn-secondary">Register</a>
+        </div>
+    </div>
+
+    <?php
+    include 'includes/footer.php';
+    exit;
+}
+
 require_once 'includes/customer_auth.php';
 
 $user_id = $_SESSION['user_id'];
@@ -169,7 +190,7 @@ include 'includes/header.php';
                     </td>
 
                     <td>
-                        <form method="POST" action="cart_action.php" style="display: flex; flex-direction: column; gap: 5px;">
+                        <form method="POST" action="cart_action.php" style="display: flex; flex-direction: column; gap: 5px; align-items: center;">
                             <?php if (isset($_SESSION['csrf_token'])): ?>
                                 <input type="hidden" name="csrf_token" value="<?= e($_SESSION['csrf_token']) ?>">
                             <?php endif; ?>
@@ -177,13 +198,14 @@ include 'includes/header.php';
                             <input type="hidden" name="action" value="update">
                             <input type="hidden" name="cart_item_id" value="<?= e($item['cart_item_id']) ?>">
 
-                            <div>
+                            <div style="display: flex; align-items: stretch; gap: 8px;">
                                 <input type="number" name="quantity" value="<?= e($item['quantity']) ?>" min="1"
                                     max="<?= e($item['stock_quantity']) ?>" data-stock="<?= e($item['stock_quantity']) ?>"
                                     oninput="checkStockLimit(this)" onclick="showStockWarningIfMax(this)"
-                                    onfocus="showStockWarningIfMax(this)" style="width: 70px;">
+                                    onfocus="showStockWarningIfMax(this)" 
+                                    style="width: 70px; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
 
-                                <button type="submit" class="btn">Update</button>
+                                <button type="submit" class="btn" style="padding: 8px 16px; margin: 0;">Update</button>
                             </div>
 
                             <div class="stock-warning" style="color: #dc3545; font-size: 13px; display: none;">
@@ -192,46 +214,46 @@ include 'includes/header.php';
                         </form>
                     </td>
 
-                    <td><?= format_money($item['line_total']) ?></td>
+                    <td><strong><?= format_money($item['line_total']) ?></strong></td>
 
                     <td>
-                        <form method="POST" action="cart_action.php" style="display:inline;">
-                            <?php if (isset($_SESSION['csrf_token'])): ?>
-                                <input type="hidden" name="csrf_token" value="<?= e($_SESSION['csrf_token']) ?>">
-                            <?php endif; ?>
+                        <div style="display: flex; flex-direction: column; gap: 8px; align-items: stretch; min-width: 140px;">
+                            <form method="POST" action="cart_action.php" style="margin: 0; width: 100%;">
+                                <?php if (isset($_SESSION['csrf_token'])): ?>
+                                    <input type="hidden" name="csrf_token" value="<?= e($_SESSION['csrf_token']) ?>">
+                                <?php endif; ?>
 
-                            <input type="hidden" name="action" value="save_later">
-                            <input type="hidden" name="cart_item_id" value="<?= e($item['cart_item_id']) ?>">
+                                <input type="hidden" name="action" value="save_later">
+                                <input type="hidden" name="cart_item_id" value="<?= e($item['cart_item_id']) ?>">
 
-                            <button type="submit" class="btn btn-secondary" style="background:#ffc107; color:#000;">
-                                Save for Later
-                            </button>
-                        </form>
+                                <button type="submit" class="btn btn-secondary" style="background:#fff; border: 1px solid #6c757d; color:#6c757d; width: 100%; font-size: 11px; padding: 8px;">
+                                    SAVE FOR LATER
+                                </button>
+                            </form>
 
-                        <br><br>
+                            <form method="POST" action="cart_action.php" onsubmit="return confirm('Remove this item from cart?');" style="margin: 0; width: 100%;">
+                                <?php if (isset($_SESSION['csrf_token'])): ?>
+                                    <input type="hidden" name="csrf_token" value="<?= e($_SESSION['csrf_token']) ?>">
+                                <?php endif; ?>
 
-                        <form method="POST" action="cart_action.php" onsubmit="return confirm('Remove this item from cart?');">
-                            <?php if (isset($_SESSION['csrf_token'])): ?>
-                                <input type="hidden" name="csrf_token" value="<?= e($_SESSION['csrf_token']) ?>">
-                            <?php endif; ?>
+                                <input type="hidden" name="action" value="remove">
+                                <input type="hidden" name="cart_item_id" value="<?= e($item['cart_item_id']) ?>">
 
-                            <input type="hidden" name="action" value="remove">
-                            <input type="hidden" name="cart_item_id" value="<?= e($item['cart_item_id']) ?>">
-
-                            <button type="submit" class="btn btn-danger">
-                                Remove
-                            </button>
-                        </form>
+                                <button type="submit" class="btn btn-danger" style="width: 100%; font-size: 11px; padding: 8px;">
+                                    REMOVE
+                                </button>
+                            </form>
+                        </div>
                     </td>
                 </tr>
             <?php endforeach; ?>
         </table>
 
-        <div style="margin-top: 25px; text-align: right;">
-            <h2>Subtotal: <?= format_money($subtotal) ?></h2>
+        <div style="margin-top: 40px; text-align: center; border-top: 2px solid #eee; padding-top: 30px;">
+            <h2 style="font-size: 36px; margin-bottom: 20px;">Subtotal: <?= format_money($subtotal) ?></h2>
 
-            <a href="checkout.php" class="btn btn-success" style="display: inline-block; padding: 10px 15px;">
-                Proceed to Checkout
+            <a href="checkout.php" class="btn btn-success" style="display: inline-flex; align-items: center; justify-content: center; padding: 15px 40px; min-height: 54px; font-size: 16px; min-width: 250px;">
+                PROCEED TO CHECKOUT
             </a>
         </div>
     <?php endif; ?>

@@ -33,11 +33,11 @@ include 'includes/header.php';
 
 <div class="card" style="max-width: 600px; margin: 40px auto;">
     
-    <h2 style="border-bottom: 2px solid #007bff; padding-bottom: 10px; margin-top: 0; display: flex; justify-content: space-between; align-items: center;">
-        <span>Account Profile</span>
-        <div>
-            <a href="addresses.php" class="btn btn-success" style="margin-right: 10px; font-size: 12px; padding: 6px 12px;">Manage Addresses</a>
-            <a href="edit_profile.php" class="btn" style="font-size: 12px; padding: 6px 12px;">Edit Profile</a>
+    <h2 style="padding-bottom: 15px; margin-top: 0; display: flex; justify-content: space-between; align-items: center; font-size: 32px; font-weight: 900; flex-wrap: wrap; gap: 15px;">
+        <span style="line-height: 1.1;">Account Profile</span>
+        <div style="display: flex; gap: 10px; align-items: center;">
+            <a href="addresses.php" class="btn btn-success" style="font-size: 11px; padding: 0 16px; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 140px; text-align: center;">MANAGE ADDRESSES</a>
+            <a href="edit_profile.php" class="btn" style="font-size: 11px; padding: 0 16px; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 120px; text-align: center;">EDIT PROFILE</a>
         </div>
     </h2>
 

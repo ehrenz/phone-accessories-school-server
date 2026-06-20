@@ -106,10 +106,6 @@ include '../includes/header.php';
         Admin accounts are hidden from this page for security. This page is used to manage customer accounts only.
     </p>
 
-    <p>
-        <a href="index.php">&larr; Back to Dashboard</a>
-    </p>
-
     <?php if (!empty($errors)): ?>
         <div class="error">
             <ul>
@@ -129,12 +125,11 @@ include '../includes/header.php';
     <?php if (empty($users)): ?>
         <p>No users found.</p>
     <?php else: ?>
-        <table class="admin-table">
+        <table class="admin-table admin-users-table">
             <tr>
                 <th>User</th>
                 <th>Contact</th>
-                <th>Role</th>
-                <th>Status</th>
+                <th>Access</th>
                 <th>Reason</th>
                 <th>Login Info</th>
                 <th>Action</th>
@@ -172,26 +167,28 @@ include '../includes/header.php';
                             >
                         </td>
 
-                        <td>
-                            <select name="role">
-                                <?php foreach (['customer', 'admin'] as $role): ?>
-                                    <option value="<?= e($role) ?>" <?= $user['role'] === $role ? 'selected' : '' ?>>
-                                        <?= e($role) ?>
-                                    </option>
-                                <?php endforeach; ?>
-                            </select>
-                        </td>
+                        <td class="user-access-cell">
+                            <div class="user-access-group">
+                                <label>Role</label>
+                                <select name="role">
+                                    <?php foreach (['customer', 'admin'] as $role): ?>
+                                        <option value="<?= e($role) ?>" <?= $user['role'] === $role ? 'selected' : '' ?>>
+                                            <?= e($role) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
 
-                        <td>
-                            <select name="status">
-                                <?php foreach (['active', 'disabled'] as $status): ?>
-                                    <option value="<?= e($status) ?>" <?= $user['status'] === $status ? 'selected' : '' ?>>
-                                        <?= e($status) ?>
-                                    </option>
-                                <?php endforeach; ?>
-                            </select>
-
-                            <br><br>
+                            <div class="user-access-group">
+                                <label>Status</label>
+                                <select name="status">
+                                    <?php foreach (['active', 'disabled'] as $status): ?>
+                                        <option value="<?= e($status) ?>" <?= $user['status'] === $status ? 'selected' : '' ?>>
+                                            <?= e($status) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
 
                             <?php if ($user['status'] === 'active'): ?>
                                 <span class="stock-ok">Active</span>

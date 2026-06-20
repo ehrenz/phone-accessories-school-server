@@ -28,17 +28,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
 
     if ($action === 'add') {
-        $preset_name = trim($_POST['preset_name'] ?? '');
-        $custom_name = trim($_POST['custom_name'] ?? '');
-
-        if ($preset_name === 'Other') {
-            $name = $custom_name;
-        } else {
-            $name = $preset_name;
-        }
-
+        $name = trim($_POST['name'] ?? '');
         $parent_id = $_POST['parent_id'] ?? '';
-        $description = trim($_POST['description'] ?? '');
 
         if ($name === '') {
             $errors[] = 'Category name is required.';
@@ -55,13 +46,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt = $pdo->prepare("
                     SELECT category_id
                     FROM categories
-                    WHERE slug = :slug
+                    WHERE name = :name
+                    OR slug = :slug
                     LIMIT 1
                 ");
-                $stmt->execute([':slug' => $slug]);
+                $stmt->execute([
+                    ':name' => $name,
+                    ':slug' => $slug
+                ]);
 
                 if ($stmt->fetch()) {
-                    $errors[] = 'Category already exists.';
+                    $errors[] = 'Category name or slug already exists.';
                 } else {
                     $stmt = $pdo->prepare("
                         INSERT INTO categories
@@ -75,7 +70,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         ':parent_id' => $parent_id,
                         ':name' => $name,
                         ':slug' => $slug,
-                        ':description' => $description === '' ? null : $description
+                        ':description' => null
                     ]);
 
                     $success_message = 'Category added successfully.';
@@ -92,7 +87,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $category_id = $_POST['category_id'] ?? '';
         $name = trim($_POST['name'] ?? '');
         $parent_id = $_POST['parent_id'] ?? '';
-        $description = trim($_POST['description'] ?? '');
 
         if ($category_id === '') {
             $errors[] = 'Invalid category.';
@@ -117,24 +111,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt = $pdo->prepare("
                     SELECT category_id
                     FROM categories
-                    WHERE slug = :slug
+                    WHERE (name = :name OR slug = :slug)
                     AND category_id != :category_id
                     LIMIT 1
                 ");
                 $stmt->execute([
+                    ':name' => $name,
                     ':slug' => $slug,
                     ':category_id' => $category_id
                 ]);
 
                 if ($stmt->fetch()) {
-                    $errors[] = 'Another category already uses this name.';
+                    $errors[] = 'Another category already uses this name or slug.';
                 } else {
                     $stmt = $pdo->prepare("
                         UPDATE categories
                         SET parent_id = :parent_id,
                             name = :name,
-                            slug = :slug,
-                            description = :description
+                            slug = :slug
                         WHERE category_id = :category_id
                     ");
 
@@ -142,7 +136,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         ':parent_id' => $parent_id,
                         ':name' => $name,
                         ':slug' => $slug,
-                        ':description' => $description === '' ? null : $description,
                         ':category_id' => $category_id
                     ]);
 
@@ -182,7 +175,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $child_count = (int)$stmt->fetchColumn();
 
                 if ($product_count > 0) {
-                    $errors[] = 'Cannot delete this category because products are using it.';
+                    $errors[] = 'Cannot delete this category because it still contains products.';
                 } elseif ($child_count > 0) {
                     $errors[] = 'Cannot delete this category because it has child categories.';
                 } else {
@@ -211,20 +204,20 @@ try {
             c.parent_id,
             c.name,
             c.slug,
-            c.description,
             parent.name AS parent_name,
             COUNT(DISTINCT p.product_id) AS product_count,
             COUNT(DISTINCT child.category_id) AS child_count
         FROM categories c
         LEFT JOIN categories parent ON c.parent_id = parent.category_id
-        LEFT JOIN products p ON c.category_id = p.category_id
+        LEFT JOIN products p
+            ON c.category_id = p.category_id
+            AND p.status = 'active'
         LEFT JOIN categories child ON child.parent_id = c.category_id
         GROUP BY
             c.category_id,
             c.parent_id,
             c.name,
             c.slug,
-            c.description,
             parent.name
         ORDER BY
             parent.name ASC,
@@ -248,10 +241,6 @@ include '../includes/header.php';
 
     <p style="color:#666;">
         Categories are used to organize products, such as Phone Cases, Chargers, Cables, and Power Banks.
-    </p>
-
-    <p>
-        <a href="index.php">&larr; Back to Dashboard</a>
     </p>
 
     <?php if (!empty($errors)): ?>
@@ -282,25 +271,7 @@ include '../includes/header.php';
 
             <p>
                 <label>Category Name</label><br>
-                <select id="preset_name" name="preset_name" onchange="toggleCustomCategory()">
-                    <option value="">Select a category</option>
-                    <option value="Phone Cases">Phone Cases</option>
-                    <option value="Screen Protectors">Screen Protectors</option>
-                    <option value="Chargers">Chargers</option>
-                    <option value="Cables">Cables</option>
-                    <option value="Power Banks">Power Banks</option>
-                    <option value="Wireless Chargers">Wireless Chargers</option>
-                    <option value="Phone Holders">Phone Holders</option>
-                    <option value="Car Accessories">Car Accessories</option>
-                    <option value="USB Hubs & Adapters">USB Hubs & Adapters</option>
-                    <option value="Audio Accessories">Audio Accessories</option>
-                    <option value="Other">Other</option>
-                </select>
-            </p>
-
-            <p id="custom_category_box" style="display:none;">
-                <label>Custom Category Name</label><br>
-                <input type="text" id="custom_name" name="custom_name">
+                <input type="text" name="name" required placeholder="Example: Power Banks">
             </p>
 
             <p>
@@ -313,11 +284,6 @@ include '../includes/header.php';
                         </option>
                     <?php endforeach; ?>
                 </select>
-            </p>
-
-            <p>
-                <label>Description</label><br>
-                <textarea name="description" rows="3"></textarea>
             </p>
 
             <button type="submit" class="btn btn-success">
@@ -336,7 +302,6 @@ include '../includes/header.php';
                 <th>Name</th>
                 <th>Parent</th>
                 <th>Slug</th>
-                <th>Description</th>
                 <th>Products</th>
                 <th>Child Categories</th>
                 <th>Action</th>
@@ -347,7 +312,6 @@ include '../includes/header.php';
                     <td><strong><?= e($cat['name']) ?></strong></td>
                     <td><?= e($cat['parent_name'] ?? 'None') ?></td>
                     <td><?= e($cat['slug']) ?></td>
-                    <td><?= e($cat['description'] ?? '') ?></td>
                     <td><?= e($cat['product_count']) ?></td>
                     <td><?= e($cat['child_count']) ?></td>
                     <td>
@@ -412,11 +376,6 @@ include '../includes/header.php';
                                     </select>
                                 </p>
 
-                                <p>
-                                    <label>Description</label><br>
-                                    <textarea name="description" rows="3"><?= e($cat['description'] ?? '') ?></textarea>
-                                </p>
-
                                 <button 
                                     type="submit"
                                     class="btn"
@@ -447,24 +406,6 @@ function toggleCategoryEdit(id) {
     }
 }
 
-function toggleCustomCategory() {
-    const select = document.getElementById('preset_name');
-    const box = document.getElementById('custom_category_box');
-    const input = document.getElementById('custom_name');
-
-    if (!select || !box || !input) {
-        return;
-    }
-
-    if (select.value === 'Other') {
-        box.style.display = 'block';
-        input.required = true;
-    } else {
-        box.style.display = 'none';
-        input.required = false;
-        input.value = '';
-    }
-}
 </script>
 
 <?php include '../includes/footer.php'; ?>

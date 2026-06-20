@@ -65,6 +65,20 @@ try {
     exit;
 }
 
+$active_categories = [];
+
+try {
+    $stmt = $pdo->query("
+        SELECT category_id, name, slug
+        FROM categories
+        ORDER BY name ASC
+    ");
+    $active_categories = $stmt->fetchAll(PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    error_log('Load Categories Error: ' . $e->getMessage());
+    $errors[] = 'Unable to load categories.';
+}
+
 // Update product
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (isset($_SESSION['csrf_token'])) {
@@ -74,7 +88,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     $name = trim($_POST['name'] ?? '');
-    $category_name = trim($_POST['category_name'] ?? '');
+    $category_id = trim($_POST['category_id'] ?? '');
     $description = trim($_POST['description'] ?? '');
     $base_price = trim($_POST['base_price'] ?? '');
     $status = $_POST['status'] ?? 'active';
@@ -91,8 +105,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = 'Product name is required.';
     }
 
-    if ($category_name === '') {
-        $errors[] = 'Category name is required.';
+    if (empty($active_categories)) {
+        $errors[] = 'Please create a category before editing products.';
+    }
+
+    if ($category_id === '') {
+        $errors[] = 'Category is required.';
+    } else {
+        $stmt = $pdo->prepare("
+            SELECT category_id
+            FROM categories
+            WHERE category_id = :category_id
+            LIMIT 1
+        ");
+        $stmt->execute([':category_id' => $category_id]);
+
+        if (!$stmt->fetch()) {
+            $errors[] = 'Selected category does not exist.';
+        }
     }
 
     if ($base_price === '' || !is_numeric($base_price) || (float) $base_price < 0) {
@@ -156,36 +186,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (empty($errors)) {
         try {
             $pdo->beginTransaction();
-
-            // Find or create category
-            $category_slug = admin_make_slug($category_name);
-
-            $stmt = $pdo->prepare("
-                SELECT category_id
-                FROM categories
-                WHERE slug = :slug
-                LIMIT 1
-            ");
-            $stmt->execute([':slug' => $category_slug]);
-            $category = $stmt->fetch(PDO::FETCH_ASSOC);
-
-            if ($category) {
-                $category_id = $category['category_id'];
-            } else {
-                $category_id = admin_uuidv4();
-
-                $stmt = $pdo->prepare("
-                    INSERT INTO categories
-                    (category_id, parent_id, name, slug, description)
-                    VALUES
-                    (:category_id, NULL, :name, :slug, NULL)
-                ");
-                $stmt->execute([
-                    ':category_id' => $category_id,
-                    ':name' => $category_name,
-                    ':slug' => $category_slug
-                ]);
-            }
 
             // Update product
             $slug = admin_make_slug($name);
@@ -416,8 +416,22 @@ include '../includes/header.php';
         </p>
 
         <p>
-            <label>Category Name</label>
-            <input type="text" name="category_name" value="<?= e($product['category_name']) ?>" required>
+            <label>Category</label>
+            <?php if (empty($active_categories)): ?>
+                <p class="warning">
+                    No categories are available. Please create a category from Category Management before editing products.
+                </p>
+                <a href="categories.php" class="btn btn-secondary">Create Category</a>
+            <?php else: ?>
+                <select name="category_id" required>
+                    <option value="">Select a category</option>
+                    <?php foreach ($active_categories as $category): ?>
+                        <option value="<?= e($category['category_id']) ?>" <?= ($category_id ?? $product['category_id']) === $category['category_id'] ? 'selected' : '' ?>>
+                            <?= e($category['name']) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            <?php endif; ?>
         </p>
 
         <p>
@@ -518,7 +532,8 @@ include '../includes/header.php';
         </div>
 
         <button type="submit" class="btn btn-primary"
-            style="width: 100%; font-weight: bold; font-size: 16px; margin-top: 20px;">
+            style="width: 100%; font-weight: bold; font-size: 16px; margin-top: 20px;"
+            <?= empty($active_categories) ? 'disabled' : '' ?>>
             Update Product
         </button>
     </form>

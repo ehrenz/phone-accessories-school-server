@@ -30,6 +30,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (empty($errors)) {
         try {
+            $pdo->beginTransaction();
+
+            $review_stmt = $pdo->prepare("
+                SELECT user_id, visible
+                FROM reviews
+                WHERE review_id = :review_id
+                FOR UPDATE
+            ");
+            $review_stmt->execute([':review_id' => $review_id]);
+            $review = $review_stmt->fetch(PDO::FETCH_ASSOC);
+
+            if (!$review) {
+                throw new Exception('Review not found.');
+            }
+
             $stmt = $pdo->prepare("
                 UPDATE reviews
                 SET visible = :visible,
@@ -44,9 +59,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ':review_id' => $review_id
             ]);
 
+            if ((int)$review['visible'] === 1 && (int)$visible === 0) {
+                $violation_stmt = $pdo->prepare("
+                    UPDATE users
+                    SET violation_count = COALESCE(violation_count, 0) + 1,
+                        updated_by = :updated_by
+                    WHERE user_id = :user_id
+                ");
+                $violation_stmt->execute([
+                    ':updated_by' => $_SESSION['user_id'],
+                    ':user_id' => $review['user_id']
+                ]);
+            }
+
+            $pdo->commit();
+
             $success_message = 'Review updated successfully.';
 
-        } catch (PDOException $e) {
+        } catch (Exception $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
             error_log('Admin Review Update Error: ' . $e->getMessage());
             $errors[] = 'Unable to update review.';
         }
@@ -134,10 +167,6 @@ include '../includes/header.php';
 
 <div class="container">
     <h1>Review Moderation</h1>
-
-    <p>
-        <a href="index.php">&larr; Back to Dashboard</a>
-    </p>
 
     <?php if (!empty($errors)): ?>
         <div class="error">

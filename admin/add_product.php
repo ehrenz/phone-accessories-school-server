@@ -17,12 +17,26 @@ function make_slug($text) {
     return trim($text, '-');
 }
 
+$active_categories = [];
+
+try {
+    $stmt = $pdo->query("
+        SELECT category_id, name, slug
+        FROM categories
+        ORDER BY name ASC
+    ");
+    $active_categories = $stmt->fetchAll(PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    error_log('Load Categories Error: ' . $e->getMessage());
+    $errors[] = 'Unable to load categories.';
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
         $errors[] = 'Security token mismatch. Please refresh and try again.';
     } else {
         $name = trim($_POST['name'] ?? '');
-        $category_name = trim($_POST['category_name'] ?? '');
+        $category_id = trim($_POST['category_id'] ?? '');
         $description = trim($_POST['description'] ?? '');
         $base_price = trim($_POST['base_price'] ?? '');
         $quantity = trim($_POST['quantity'] ?? '');
@@ -37,8 +51,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $errors[] = 'Product name is required.';
         }
 
-        if ($category_name === '') {
-            $errors[] = 'Category name is required.';
+        if (empty($active_categories)) {
+            $errors[] = 'Please create a category before adding products.';
+        }
+
+        if ($category_id === '') {
+            $errors[] = 'Category is required.';
+        } else {
+            $stmt = $pdo->prepare("
+                SELECT category_id
+                FROM categories
+                WHERE category_id = :category_id
+                LIMIT 1
+            ");
+            $stmt->execute([':category_id' => $category_id]);
+
+            if (!$stmt->fetch()) {
+                $errors[] = 'Selected category does not exist.';
+            }
         }
 
         if ($base_price === '' || !is_numeric($base_price) || $base_price < 0) {
@@ -93,30 +123,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (empty($errors)) {
             try {
                 $pdo->beginTransaction();
-
-                $category_slug = make_slug($category_name);
-
-                $stmt = $pdo->prepare("SELECT category_id FROM categories WHERE slug = :slug LIMIT 1");
-                $stmt->execute([':slug' => $category_slug]);
-                $category = $stmt->fetch(PDO::FETCH_ASSOC);
-
-                if ($category) {
-                    $category_id = $category['category_id'];
-                } else {
-                    $category_id = uuidv4();
-
-                    $insert_category = $pdo->prepare("
-                        INSERT INTO categories (category_id, parent_id, name, slug, description)
-                        VALUES (:category_id, NULL, :name, :slug, :description)
-                    ");
-
-                    $insert_category->execute([
-                        ':category_id' => $category_id,
-                        ':name' => $category_name,
-                        ':slug' => $category_slug,
-                        ':description' => $category_name . ' products'
-                    ]);
-                }
 
                 $product_id = uuidv4();
                 $product_slug = make_slug($name) . '-' . substr($product_id, 0, 8);
@@ -189,7 +195,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 
                 // 【修正】保留 $saved_image_url 用於前台成功後的畫面呈現，其他欄位正常清空
                 $saved_image_url = $image_url; 
-                $name = $category_name = $description = $base_price = $quantity = $image_url = '';
+                $name = $category_id = $description = $base_price = $quantity = $image_url = '';
                 $status = 'active';
 
             } catch (PDOException $e) {
@@ -241,8 +247,22 @@ include '../includes/header.php';
         </p>
 
         <p>
-            <label>Category Name</label>
-            <input type="text" name="category_name" value="<?= e($category_name ?? '') ?>" placeholder="Example: Phone Cases" required>
+            <label>Category</label>
+            <?php if (empty($active_categories)): ?>
+                <p class="warning">
+                    No categories are available. Please create a category from Category Management before adding products.
+                </p>
+                <a href="categories.php" class="btn btn-secondary">Create Category</a>
+            <?php else: ?>
+                <select name="category_id" required>
+                    <option value="">Select a category</option>
+                    <?php foreach ($active_categories as $category): ?>
+                        <option value="<?= e($category['category_id']) ?>" <?= ($category_id ?? '') === $category['category_id'] ? 'selected' : '' ?>>
+                            <?= e($category['name']) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            <?php endif; ?>
         </p>
 
         <p>
@@ -328,6 +348,7 @@ include '../includes/header.php';
             type="submit" 
             class="btn btn-success"
             style="width: 100%; font-weight: bold; font-size: 16px; margin-top: 20px;"
+            <?= empty($active_categories) ? 'disabled' : '' ?>
         >
             Add Product
         </button>

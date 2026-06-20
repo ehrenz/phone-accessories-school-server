@@ -241,10 +241,6 @@ include '../includes/header.php';
 <div class="container">
     <h1>Admin Order Management</h1>
 
-    <p>
-        <a href="index.php">&larr; Back to Dashboard</a>
-    </p>
-
     <?php if (!empty($errors)): ?>
         <div class="error">
             <ul>
@@ -306,22 +302,42 @@ include '../includes/header.php';
                     <td><?= e($order['item_count']) ?></td>
 
                     <td>
-                        Subtotal: <?= format_money($order['subtotal']) ?><br>
-                        Discount: <?= format_money($order['discount']) ?><br>
-                        <strong class="price">Total: <?= format_money($order['total']) ?></strong>
+                        <div style="font-size: 13px; color: #666; margin-bottom: 6px;">
+                            Subtotal: <?= format_money($order['subtotal']) ?><br>
+                            Discount: <?= format_money($order['discount']) ?>
+                        </div>
+                        <div class="admin-total-highlight">
+                            TOTAL: <?= format_money($order['total']) ?>
+                        </div>
                     </td>
 
-                    <td>
-                        Method: <?= e($order['payment_method']) ?><br>
-                        Status: <strong><?= e($order['payment_status']) ?></strong><br>
+                    <td class="admin-payment-cell">
+                        <div>
+                            <span>Method</span>
+                            <strong><?= e(str_replace('_', ' ', $order['payment_method'])) ?></strong>
+                        </div>
+
+                        <div>
+                            <span>Status</span>
+                            <strong class="admin-payment-status"><?= e($order['payment_status']) ?></strong>
+                        </div>
 
                         <?php if (!empty($order['paid_at'])): ?>
-                            Paid: <?= e($order['paid_at']) ?><br>
+                            <div>
+                                <span>Paid</span>
+                                <strong><?= e($order['paid_at']) ?></strong>
+                            </div>
                         <?php endif; ?>
 
                         <?php if (!empty($order['refund_at'])): ?>
-                            Refunded: <?= e($order['refund_at']) ?><br>
-                            Refund Amount: <?= format_money($order['refund_amount']) ?>
+                            <div>
+                                <span>Refunded</span>
+                                <strong><?= e($order['refund_at']) ?></strong>
+                            </div>
+                            <div>
+                                <span>Refund Amount</span>
+                                <strong><?= format_money($order['refund_amount']) ?></strong>
+                            </div>
                         <?php endif; ?>
                     </td>
 

@@ -61,8 +61,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $update_stmt->execute([':user_id' => $user['user_id']]);
 
                         // Redirect to admin dashboard if they are an admin, else homepage
+                        $redirect = isset($_POST['redirect']) && is_string($_POST['redirect'])
+                            ? $_POST['redirect']
+                            : '';
+
                         if ($user['role'] === 'admin') {
                             header('Location: admin/index.php');
+                        } elseif ($redirect !== '' && str_starts_with($redirect, '/phone_accessories/')) {
+                            header('Location: ' . $redirect);
                         } else {
                             header('Location: index.php');
                         }
@@ -114,10 +120,6 @@ include 'includes/header.php';
 
         <button type="submit" class="btn btn-success" style="width: 100%;">Login</button>
     </form>
-
-    <p style="margin-top: 15px; text-align: center; font-size: 14px;">
-        Don't have an account? <a href="register.php">Register here</a>
-    </p>
 </div>
 
 <?php 

@@ -95,59 +95,8 @@ if ($search_query !== '') {
 }
 ?>
 
-<div class="container" style="display: flex; gap: 30px;">
-    
-    <aside style="width: 250px; flex-shrink: 0;">
-        <div class="card" style="background: #f8f9fa;">
-            
-            <h3 style="margin-top: 0; font-size: 18px; border-bottom: 2px solid #007bff; padding-bottom: 10px;">Search</h3>
-            
-            <form action="products.php" method="GET" style="margin-bottom: 20px;">
-                <?php if ($category_id !== ''): ?>
-                    <input type="hidden" name="category" value="<?= e($category_id) ?>">
-                <?php endif; ?>
-                
-                <input type="text" name="search" placeholder="Keyword..." value="<?= e($search_query) ?>" style="margin-bottom: 10px;">
-                <button type="submit" class="btn" style="width: 100%; padding: 8px;">Search</button>
-            </form>
-
-            <h3 style="margin-top: 30px; font-size: 18px; border-bottom: 2px solid #007bff; padding-bottom: 10px;">Categories</h3>
-            
-            <ul style="list-style: none; padding: 0; margin: 0;">
-                <li style="margin-bottom: 8px;">
-                    <a href="<?= e($all_products_url) ?>"
-                       style="text-decoration: none; color: <?= $category_id === '' ? '#007bff' : '#333' ?>; font-weight: <?= $category_id === '' ? 'bold' : 'normal' ?>;">
-                       All Products
-                    </a>
-                </li>
-                
-                <?php foreach ($categories as $cat): ?>
-                    <li style="margin-bottom: 8px;">
-                        <?php 
-                        $cat_query = ['category' => $cat['category_id']];
-                        if ($search_query !== '') {
-                            $cat_query['search'] = $search_query;
-                        }
-                        $cat_url = 'products.php?' . http_build_query($cat_query);
-                        ?>
-                        <a href="<?= e($cat_url) ?>"
-                           style="text-decoration: none; color: <?= $category_id === $cat['category_id'] ? '#007bff' : '#333' ?>; font-weight: <?= $category_id === $cat['category_id'] ? 'bold' : 'normal' ?>;">
-                           <?= e($cat['name']) ?>
-                        </a>
-                    </li>
-                <?php endforeach; ?>
-            </ul>
-
-            <?php if ($category_error !== ''): ?>
-                <p style="margin: 12px 0 0; color: #721c24; font-size: 13px;">
-                    <?= e($category_error) ?>
-                </p>
-            <?php endif; ?>
-            
-        </div>
-    </aside>
-
-    <section style="flex-grow: 1;">
+<div class="products-layout">
+    <section class="products-main">
         <h2 style="margin-top: 0; border-bottom: 2px solid #eee; padding-bottom: 10px;">
             Our Products 
             <?php if ($search_query !== ''): ?>
@@ -185,9 +134,9 @@ if ($search_query !== '') {
                     </select>
                 </div>
 
-                <div>
+                <div class="filter-actions">
                     <button type="submit" class="btn">Filter</button>
-                    <a href="products.php" class="btn btn-secondary" style="margin-left: 10px;">Reset</a>
+                    <a href="products.php" class="btn btn-secondary">Reset</a>
                 </div>
             </form>
         </div>
@@ -200,7 +149,7 @@ if ($search_query !== '') {
         <?php elseif (empty($products)): ?>
             <div style="padding: 40px; text-align: center; background: #f8f9fa; border-radius: 8px; color: #6c757d;">
                 <p style="font-size: 18px; margin-bottom: 10px;">No products found matching your criteria.</p>
-                <a href="products.php" style="color: #007bff; text-decoration: none;">Clear filters and view all products</a>
+                <a href="products.php">Clear filters and view all products</a>
             </div>
             
         <?php else: ?>
@@ -224,7 +173,7 @@ if ($search_query !== '') {
                                         <?= e($product['name']) ?>
                                     </a>
                                 </h3>
-                                <div style="margin-bottom: 10px; font-size: 12px; color: #ffc107;">
+                                <div style="margin-bottom: 10px; font-size: 12px;">
                                     <?= number_format((float)$product['average_rating'], 1) ?> &#9733;
                                     <span style="color: #6c757d;">(<?= (int)$product['total_reviews'] ?>)</span>
                                 </div>
@@ -234,7 +183,7 @@ if ($search_query !== '') {
                                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
                                     <?php $stock_quantity = (int)$product['stock_quantity']; ?>
                                     <span class="price">$<?= number_format((float)$product['base_price'], 2) ?></span>
-                                    <span style="font-size: 11px; color: <?= $stock_quantity > 0 ? '#28a745' : '#dc3545' ?>; font-weight: bold;">
+                                    <span class="<?= $stock_quantity > 0 ? 'stock-ok' : 'stock-low' ?>" style="font-size: 11px; font-weight: bold;">
                                         <?= $stock_quantity > 0 ? $stock_quantity . ' in stock' : 'Out of stock' ?>
                                     </span>
                                 </div>

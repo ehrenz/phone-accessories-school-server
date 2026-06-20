@@ -72,7 +72,6 @@ include '../includes/header.php';
         <a href="add_product.php" class="btn btn-success">
             Add New Product
         </a>
-        <a href="index.php" style="margin-left: 10px;">Back to Dashboard</a>
     </p>
 
     <div class="filter-box">
