@@ -55,11 +55,6 @@ CREATE TABLE `carts` (
 -- 傾印資料表的資料 `carts`
 --
 
-INSERT INTO `carts` (`cart_id`, `user_id`, `created_at`, `updated_at`) VALUES
-('8bdb3358-8644-4b35-b902-20c113082768', '8c7a1324-d5d3-4bb4-8bd6-727de3f3a626', '2026-06-19 06:33:16', '2026-06-19 06:33:16'),
-('914aecc6-ed7a-4d74-9a5e-27ef30b21191', '165c32c4-0d2f-4959-ba98-4dc00183ffe0', '2026-06-13 07:06:10', '2026-06-13 07:06:10'),
-('c62377bc-79ad-4d8c-a4bc-134d717d26be', '8c5300dd-1e1f-4ad8-92d1-484f1e5659b9', '2026-06-19 01:57:00', '2026-06-19 01:57:00');
-
 -- --------------------------------------------------------
 
 --
@@ -254,7 +249,8 @@ CREATE TABLE `product_images` (
   `product_id` varchar(36) NOT NULL,
   `url` varchar(255) NOT NULL,
   `is_primary` int(11) DEFAULT NULL,
-  `sort_order` int(11) DEFAULT NULL
+  `sort_order` int(11) DEFAULT NULL,
+  `primary_product_id` varchar(36) GENERATED ALWAYS AS (CASE WHEN `is_primary` = 1 THEN `product_id` ELSE NULL END) STORED
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
@@ -305,7 +301,7 @@ CREATE TABLE `users` (
   `full_name` varchar(255) DEFAULT NULL,
   `phone` varchar(255) DEFAULT NULL,
   `role` varchar(255) NOT NULL,
-  `status` varchar(255) DEFAULT NULL,
+  `status` varchar(255) NOT NULL DEFAULT 'active',
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   `updated_by` varchar(36) DEFAULT NULL,
   `last_login` timestamp NULL DEFAULT NULL,
@@ -316,11 +312,6 @@ CREATE TABLE `users` (
 --
 -- 傾印資料表的資料 `users`
 --
-
-INSERT INTO `users` (`user_id`, `email`, `password_hash`, `full_name`, `phone`, `role`, `status`, `created_at`, `updated_by`, `last_login`, `status_reason`, `violation_count`) VALUES
-('165c32c4-0d2f-4959-ba98-4dc00183ffe0', 'jimsamino@gmail.com', '$2y$10$f05oAUUjgG8msk9gEfyblOrdsiOmEnbdzSXtZBkqvBG6InY9VjtXi', 'jerry', NULL, 'customer', 'active', '2026-06-13 04:55:05', NULL, '2026-06-19 06:56:05', NULL, 0),
-('8c5300dd-1e1f-4ad8-92d1-484f1e5659b9', 'gfkj2662@gmail.com', '$2y$10$KtkgTX4BW13IdbNWwi96LOX8RdhvjHz9GKnVmmJdQwUEY0LOV0N7i', 'jerry', NULL, 'customer', 'active', '2026-06-19 01:56:49', NULL, '2026-06-19 01:56:56', NULL, 0),
-('8c7a1324-d5d3-4bb4-8bd6-727de3f3a626', 'tahiro34@tmailbox.site', '$2y$10$X.3aglb21KNSoDeEOQmX6.n2bnWKqiYfH.m3gX8o5mGnhjR6h2GGy', 'jerryrr', NULL, 'admin', 'active', '2026-06-19 04:58:26', NULL, '2026-06-19 06:58:59', NULL, 0);
 
 -- --------------------------------------------------------
 
@@ -468,7 +459,7 @@ ALTER TABLE `carts`
 --
 ALTER TABLE `cart_items`
   ADD PRIMARY KEY (`cart_item_id`),
-  ADD KEY `cart_id` (`cart_id`),
+  ADD UNIQUE KEY `unique_cart_product` (`cart_id`,`product_id`),
   ADD KEY `product_id` (`product_id`);
 
 --
@@ -538,6 +529,7 @@ ALTER TABLE `product_attributes`
 --
 ALTER TABLE `product_images`
   ADD PRIMARY KEY (`product_image_id`),
+  ADD UNIQUE KEY `unique_primary_image` (`primary_product_id`),
   ADD KEY `product_id` (`product_id`);
 
 --

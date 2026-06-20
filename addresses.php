@@ -5,13 +5,7 @@
  */
 
 // 1. Include core initialization
-require_once 'includes/init.php';
-
-// Strict Authentication Check
-if (!isset($_SESSION['user_id'])) {
-    header('Location: login.php');
-    exit;
-}
+require_once 'includes/customer_auth.php';
 
 $user_id = $_SESSION['user_id'];
 $errors = [];

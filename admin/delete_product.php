@@ -1,12 +1,17 @@
 <?php
-require_once '../includes/init.php';
+require_once 'admin_auth.php';
 
-if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
-    header('Location: ../login.php');
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header('Location: products.php');
     exit;
 }
 
-$product_id = $_GET['id'] ?? '';
+if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
+    header('Location: products.php?error=csrf');
+    exit;
+}
+
+$product_id = $_POST['product_id'] ?? '';
 
 if ($product_id === '') {
     header('Location: products.php');

@@ -196,7 +196,7 @@ include 'includes/header.php';
                 </div>
             <?php endif; ?>
 
-            <?php if ((int)$product['stock_quantity'] > 0): ?>
+            <?php if ((int)$product['stock_quantity'] > 0 && !$is_admin): ?>
                 <form method="POST" action="cart_action.php" style="margin-top: 20px;">
                     <?php if (isset($_SESSION['csrf_token'])): ?>
                         <input type="hidden" name="csrf_token" value="<?= e($_SESSION['csrf_token']) ?>">
@@ -222,10 +222,12 @@ include 'includes/header.php';
                         Add to Cart
                     </button>
                 </form>
-            <?php else: ?>
+            <?php elseif ((int)$product['stock_quantity'] <= 0): ?>
                 <button class="btn btn-disabled" disabled>
                     Out of Stock
                 </button>
+            <?php else: ?>
+                <p class="warning">Admin accounts can browse products but cannot place customer orders.</p>
             <?php endif; ?>
         </div>
     </div>

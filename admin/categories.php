@@ -1,10 +1,5 @@
 <?php
-require_once '../includes/init.php';
-
-if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
-    header('Location: ../login.php');
-    exit;
-}
+require_once 'admin_auth.php';
 
 function category_uuidv4() {
     $data = random_bytes(16);

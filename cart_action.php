@@ -1,10 +1,5 @@
 <?php
-require_once 'includes/init.php';
-
-if (!isset($_SESSION['user_id'])) {
-    header('Location: login.php');
-    exit;
-}
+require_once 'includes/customer_auth.php';
 
 function uuidv4()
 {

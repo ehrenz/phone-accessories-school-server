@@ -67,8 +67,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     // Insert the new user into the database
                     $insert_stmt = $pdo->prepare("
-                        INSERT INTO users (user_id, full_name, email, password_hash, role, created_at) 
-                        VALUES (:user_id, :full_name, :email, :password_hash, 'customer', NOW())
+                        INSERT INTO users (user_id, full_name, email, password_hash, role, status, created_at)
+                        VALUES (:user_id, :full_name, :email, :password_hash, 'customer', 'active', NOW())
                     ");
                     
                     $result = $insert_stmt->execute([

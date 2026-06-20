@@ -5,13 +5,7 @@
  */
 
 // 1. Include core initialization
-require_once 'includes/init.php';
-
-// Strict Authentication Check: Redirect to login page if user is not logged in
-if (!isset($_SESSION['user_id'])) {
-    header('Location: login.php');
-    exit;
-}
+require_once 'includes/customer_auth.php';
 
 $user_id = $_SESSION['user_id'];
 $user_profile = null;

@@ -1,10 +1,5 @@
 <?php
-require_once '../includes/init.php';
-
-if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
-    header('Location: ../login.php');
-    exit;
-}
+require_once 'admin_auth.php';
 
 $category_id = $_GET['category_id'] ?? '';
 $status_filter = $_GET['status'] ?? '';
@@ -163,10 +158,14 @@ include '../includes/header.php';
                         |
                         <a href="edit_product.php?id=<?= e($product['product_id']) ?>">Edit</a>
                         |
-                        <a href="delete_product.php?id=<?= e($product['product_id']) ?>"
-                           onclick="return confirm('Are you sure you want to delete this product?');">
-                            Delete
-                        </a>
+                        <form method="POST" action="delete_product.php" style="display:inline;"
+                              onsubmit="return confirm('Are you sure you want to delete this product?');">
+                            <input type="hidden" name="csrf_token" value="<?= e($_SESSION['csrf_token']) ?>">
+                            <input type="hidden" name="product_id" value="<?= e($product['product_id']) ?>">
+                            <button type="submit" class="btn btn-danger" style="padding: 4px 8px;">
+                                Delete
+                            </button>
+                        </form>
                     </td>
                 </tr>
             <?php endforeach; ?>

@@ -1,10 +1,5 @@
 <?php
-require_once 'includes/init.php';
-
-if (!isset($_SESSION['user_id'])) {
-    header('Location: login.php');
-    exit;
-}
+require_once 'includes/customer_auth.php';
 
 function uuidv4() {
     $data = random_bytes(16);
@@ -297,6 +292,7 @@ try {
     $stmt = $pdo->prepare("
         DELETE FROM cart_items
         WHERE cart_id = :cart_id
+        AND saved_for_later = 0
     ");
     $stmt->execute([':cart_id' => $cart_id]);
 

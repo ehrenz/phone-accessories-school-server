@@ -1,10 +1,5 @@
 <?php
-require_once '../includes/init.php';
-
-if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
-    header('Location: ../login.php');
-    exit;
-}
+require_once 'admin_auth.php';
 
 function admin_uuidv4()
 {
@@ -86,8 +81,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $stock_quantity = trim($_POST['stock_quantity'] ?? '');
     $low_stock_threshold = trim($_POST['low_stock_threshold'] ?? '');
     
-    // 【修改】預設圖片路徑為原本隱藏欄位傳過來的舊圖路徑（如果沒上傳新圖就沿用）
-    $image_url = trim($_POST['existing_image'] ?? '');
+    // Keep the database-backed primary image unless a new upload succeeds.
+    $image_url = $product['image_url'] ?? '';
 
     $attribute_names = $_POST['attribute_name'] ?? [];
     $attribute_values = $_POST['attribute_value'] ?? [];
@@ -151,6 +146,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif (isset($_FILES['image_url']) && $_FILES['image_url']['error'] !== UPLOAD_ERR_NO_FILE) {
         // 如果使用者有選檔案，但上傳過程發生其他錯誤（例如檔案太大之類的）
         $errors[] = 'Image upload error code: ' . $_FILES['image_url']['error'];
+    }
+
+    if ($status === 'active' && $image_url === '') {
+        $errors[] = 'An active product must have a primary image.';
     }
 
     // 執行資料庫寫入
@@ -458,7 +457,6 @@ include '../includes/header.php';
                 <span style="font-size: 12px; color: #666;">Current Image:</span><br>
                 <img src="../<?= e($product['image_url']) ?>" width="120" alt="Product Image"
                     style="border: 1px solid #ddd; padding: 5px;">
-                <input type="hidden" name="existing_image" value="<?= e($product['image_url']) ?>">
             </p>
         <?php endif; ?>
 

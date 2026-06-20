@@ -14,12 +14,15 @@ try {
 
     $current_user = $stmt->fetch(PDO::FETCH_ASSOC);
 
-    if (
-        !$current_user ||
-        $current_user['role'] !== 'admin' ||
-        $current_user['status'] === 'disabled' ||
-        $current_user['status'] === 'deleted'
-    ) {
+    if (!$current_user || $current_user['status'] !== 'active') {
+        unset($_SESSION['user_id'], $_SESSION['role']);
+        header('Location: ../login.php');
+        exit;
+    }
+
+    $_SESSION['role'] = $current_user['role'];
+
+    if ($current_user['role'] !== 'admin') {
         header('Location: ../index.php');
         exit;
     }

@@ -1,10 +1,5 @@
 <?php
-require_once '../includes/init.php';
-
-if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
-    header('Location: ../login.php');
-    exit;
-}
+require_once 'admin_auth.php';
 
 $errors = [];
 $success_message = '';
@@ -89,6 +84,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         } elseif (isset($_FILES['image_url']) && $_FILES['image_url']['error'] !== UPLOAD_ERR_NO_FILE) {
             $errors[] = 'Image upload error code: ' . $_FILES['image_url']['error'];
+        }
+
+        if ($status === 'active' && $image_url === '') {
+            $errors[] = 'An active product must have a primary image.';
         }
 
         if (empty($errors)) {
@@ -332,4 +331,40 @@ include '../includes/header.php';
         >
             Add Product
         </button>
-    </form
+    </form>
+</div>
+
+<script>
+function previewImage(input) {
+    const preview = document.getElementById('local-preview');
+    const container = document.getElementById('local-preview-container');
+
+    if (!preview || !container || !input.files || !input.files[0]) {
+        return;
+    }
+
+    preview.src = URL.createObjectURL(input.files[0]);
+    container.style.display = 'block';
+}
+
+function addAttributeRow() {
+    const container = document.getElementById('attributes-container');
+    const row = document.createElement('div');
+    row.className = 'attribute-row';
+    row.innerHTML = `
+        <input type="text" name="attribute_name[]" placeholder="Attribute name">
+        <input type="text" name="attribute_value[]" placeholder="Attribute value">
+        <button type="button" onclick="removeAttributeRow(this)" class="btn btn-danger">Remove</button>
+    `;
+    container.appendChild(row);
+}
+
+function removeAttributeRow(button) {
+    const row = button.closest('.attribute-row');
+    if (row) {
+        row.remove();
+    }
+}
+</script>
+
+<?php include '../includes/footer.php'; ?>

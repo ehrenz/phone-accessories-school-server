@@ -1,10 +1,5 @@
 <?php
-require_once 'includes/init.php';
-
-if (!isset($_SESSION['user_id'])) {
-    header('Location: login.php');
-    exit;
-}
+require_once 'includes/customer_auth.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header('Location: orders.php');
@@ -27,29 +22,64 @@ if ($order_id === '') {
 }
 
 try {
+    $pdo->beginTransaction();
+
+    $stmt = $pdo->prepare("
+        SELECT o.status, p.payment_method, p.payment_status
+        FROM orders o
+        INNER JOIN payments p ON o.order_id = p.order_id
+        WHERE o.order_id = :order_id
+        AND o.user_id = :user_id
+        LIMIT 1
+        FOR UPDATE
+    ");
+    $stmt->execute([
+        ':order_id' => $order_id,
+        ':user_id' => $user_id
+    ]);
+    $order = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if (!$order || $order['status'] !== 'shipped') {
+        throw new Exception('Order cannot be finished yet.');
+    }
+
+    if ($order['payment_method'] === 'bank_transfer' && $order['payment_status'] !== 'paid') {
+        throw new Exception('Bank transfer payment must be confirmed first.');
+    }
+
     $stmt = $pdo->prepare("
         UPDATE orders
         SET status = 'completed'
         WHERE order_id = :order_id
         AND user_id = :user_id
-        AND status = 'shipped'
     ");
-
     $stmt->execute([
         ':order_id' => $order_id,
         ':user_id' => $user_id
     ]);
 
-    if ($stmt->rowCount() === 0) {
-        header('Location: orders.php?error=' . urlencode('Order cannot be finished yet.'));
-        exit;
+    if ($order['payment_method'] === 'cash_on_delivery' && $order['payment_status'] === 'pending') {
+        $stmt = $pdo->prepare("
+            UPDATE payments
+            SET payment_status = 'paid',
+                paid_at = COALESCE(paid_at, CURRENT_TIMESTAMP)
+            WHERE order_id = :order_id
+        ");
+        $stmt->execute([':order_id' => $order_id]);
     }
+
+    $pdo->commit();
 
     header('Location: orders.php?success=' . urlencode('Order finished successfully. You can now write a review.'));
     exit;
 
-} catch (PDOException $e) {
+} catch (Exception $e) {
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
+
     error_log('Finish Order Error: ' . $e->getMessage());
-    header('Location: orders.php?error=' . urlencode('Unable to finish order.'));
+    $message = $e instanceof PDOException ? 'Unable to finish order.' : $e->getMessage();
+    header('Location: orders.php?error=' . urlencode($message));
     exit;
 }

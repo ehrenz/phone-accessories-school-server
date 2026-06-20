@@ -1,15 +1,25 @@
 <?php
-require_once '../includes/init.php';
-
-if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
-    header('Location: ../login.php');
-    exit;
-}
+require_once 'admin_auth.php';
 
 expire_unpaid_orders($pdo);
 
 $errors = [];
 $success_message = '';
+
+$allowed_order_transitions = [
+    'pending' => ['pending', 'processing', 'cancelled'],
+    'processing' => ['processing', 'shipped', 'cancelled'],
+    'shipped' => ['shipped', 'completed', 'cancelled'],
+    'completed' => ['completed', 'cancelled'],
+    'cancelled' => ['cancelled']
+];
+
+$allowed_payment_transitions = [
+    'pending' => ['pending', 'paid', 'failed'],
+    'paid' => ['paid', 'refunded'],
+    'failed' => ['failed'],
+    'refunded' => ['refunded']
+];
 
 // Update order/payment status
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -23,36 +33,89 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $order_status = $_POST['order_status'] ?? '';
     $payment_status = $_POST['payment_status'] ?? '';
 
-    $allowed_order_statuses = [
-        'pending',
-        'processing',
-        'shipped',
-        'completed',
-        'cancelled'
-    ];
-
-    $allowed_payment_statuses = [
-        'pending',
-        'paid',
-        'failed',
-        'refunded'
-    ];
-
     if ($order_id === '') {
         $errors[] = 'Invalid order.';
     }
 
-    if (!in_array($order_status, $allowed_order_statuses)) {
+    if (!array_key_exists($order_status, $allowed_order_transitions)) {
         $errors[] = 'Invalid order status.';
     }
 
-    if (!in_array($payment_status, $allowed_payment_statuses)) {
+    if (!array_key_exists($payment_status, $allowed_payment_transitions)) {
         $errors[] = 'Invalid payment status.';
     }
 
     if (empty($errors)) {
         try {
             $pdo->beginTransaction();
+
+            $stmt = $pdo->prepare("
+                SELECT
+                    o.status AS order_status,
+                    p.payment_method,
+                    p.payment_status
+                FROM orders o
+                INNER JOIN payments p ON o.order_id = p.order_id
+                WHERE o.order_id = :order_id
+                LIMIT 1
+                FOR UPDATE
+            ");
+            $stmt->execute([':order_id' => $order_id]);
+            $current_order = $stmt->fetch(PDO::FETCH_ASSOC);
+
+            if (!$current_order) {
+                throw new Exception('Order not found.');
+            }
+
+            $current_order_status = $current_order['order_status'];
+            $current_payment_status = $current_order['payment_status'];
+
+            if (!in_array($order_status, $allowed_order_transitions[$current_order_status] ?? [], true)) {
+                throw new Exception('This order status transition is not allowed.');
+            }
+
+            if (!in_array($payment_status, $allowed_payment_transitions[$current_payment_status] ?? [], true)) {
+                throw new Exception('This payment status transition is not allowed.');
+            }
+
+            if ($payment_status === 'refunded' && $order_status !== 'cancelled') {
+                throw new Exception('A refunded order must be cancelled.');
+            }
+
+            if ($order_status === 'cancelled' && !in_array($payment_status, ['failed', 'refunded'], true)) {
+                throw new Exception('A cancelled order must have a failed or refunded payment.');
+            }
+
+            if ($order_status === 'completed' && $payment_status !== 'paid') {
+                throw new Exception('A completed order must be paid.');
+            }
+
+            if (
+                $order_status === 'shipped' &&
+                $payment_status !== 'paid' &&
+                $current_order['payment_method'] !== 'cash_on_delivery'
+            ) {
+                throw new Exception('Bank transfer orders must be paid before shipping.');
+            }
+
+            if ($payment_status === 'failed' && !in_array($order_status, ['pending', 'cancelled'], true)) {
+                throw new Exception('A failed payment cannot continue through fulfillment.');
+            }
+
+            if ($current_order_status !== 'cancelled' && $order_status === 'cancelled') {
+                $stmt = $pdo->prepare("
+                    UPDATE inventory i
+                    INNER JOIN (
+                        SELECT product_id, SUM(quantity) AS quantity
+                        FROM order_items
+                        WHERE order_id = :order_id
+                        GROUP BY product_id
+                    ) returned ON i.product_id = returned.product_id
+                    SET i.quantity = i.quantity + returned.quantity,
+                        i.updated_at = CURRENT_TIMESTAMP
+                ");
+                $stmt->execute([':order_id' => $order_id]);
+            }
 
             $stmt = $pdo->prepare("
                 UPDATE orders
@@ -96,13 +159,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $success_message = 'Order updated successfully.';
 
-        } catch (PDOException $e) {
+        } catch (Exception $e) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
 
             error_log('Admin Order Update Error: ' . $e->getMessage());
-            $errors[] = 'Unable to update order.';
+            $errors[] = $e instanceof PDOException ? 'Unable to update order.' : $e->getMessage();
         }
     }
 }
@@ -272,7 +335,7 @@ include '../includes/header.php';
 
                             <label>Order Status</label><br>
                             <select name="order_status" style="margin-bottom: 8px;">
-                                <?php foreach (['pending', 'processing', 'shipped', 'completed', 'cancelled'] as $status): ?>
+                                <?php foreach ($allowed_order_transitions[$order['order_status']] ?? [$order['order_status']] as $status): ?>
                                     <option value="<?= e($status) ?>" <?= $order['order_status'] === $status ? 'selected' : '' ?>>
                                         <?= e($status) ?>
                                     </option>
@@ -281,7 +344,7 @@ include '../includes/header.php';
 
                             <label>Payment Status</label><br>
                             <select name="payment_status" style="margin-bottom: 8px;">
-                                <?php foreach (['pending', 'paid', 'failed', 'refunded'] as $status): ?>
+                                <?php foreach ($allowed_payment_transitions[$order['payment_status']] ?? [$order['payment_status']] as $status): ?>
                                     <option value="<?= e($status) ?>" <?= $order['payment_status'] === $status ? 'selected' : '' ?>>
                                         <?= e($status) ?>
                                     </option>
