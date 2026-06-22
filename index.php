@@ -5,41 +5,110 @@ require_once 'includes/init.php';
 
 <?php 
 $page_title = 'Phone accessories store';
+
+// Load billboards from database
+$billboards = [];
+$home_categories = [];
+try {
+    $stmt = $pdo->query("
+        SELECT id, name, title, description, button_text, image_path, link_type, product_id, category_id
+        FROM billboards
+        WHERE active = 1
+        ORDER BY sort_order ASC, id ASC
+    ");
+    $billboards = $stmt->fetchAll(PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    error_log("Load Billboards Error: " . $e->getMessage());
+}
+
+try {
+    $stmt = $pdo->query("
+        SELECT category_id, name
+        FROM categories
+        ORDER BY name ASC
+    ");
+    $home_categories = $stmt->fetchAll(PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    error_log("Load Home Categories Error: " . $e->getMessage());
+}
+
+function find_category_id_by_name($categories, $name) {
+    foreach ($categories as $category) {
+        if (strcasecmp($category['name'], $name) === 0) {
+            return $category['category_id'];
+        }
+    }
+
+    return '';
+}
+
+// Helper function to generate billboard link
+function get_billboard_link($billboard) {
+    if ($billboard['link_type'] === 'product' && !empty($billboard['product_id'])) {
+        return '/phone_accessories/product_detail.php?id=' . urlencode($billboard['product_id']);
+    } elseif ($billboard['link_type'] === 'category' && !empty($billboard['category_id'])) {
+        return '/phone_accessories/products.php?category=' . urlencode($billboard['category_id']);
+    }
+    return '/phone_accessories/products.php';
+}
+
+// Helper function to check if image file exists
+function billboard_image_exists($path) {
+    $url_path = parse_url($path, PHP_URL_PATH);
+    $base_path = '/phone_accessories';
+
+    if (strpos($url_path, $base_path . '/') === 0) {
+        $url_path = substr($url_path, strlen($base_path));
+    }
+
+    $file_path = __DIR__ . $url_path;
+    return file_exists($file_path) && is_readable($file_path);
+}
+
+// Add cache-busting parameter to prevent caching
+function add_cache_buster($url) {
+    $separator = (strpos($url, '?') !== false) ? '&' : '?';
+    return $url . $separator . 'v=' . time();
+}
+
 include 'includes/header.php';
 // open it when finish the header.php file
+$audio_category_id = find_category_id_by_name($home_categories, 'Audio Accessories');
+$case_category_id = find_category_id_by_name($home_categories, 'Phone Cases');
+$charger_category_id = find_category_id_by_name($home_categories, 'Chargers');
 ?>
 
 <div class="home-page">
-    <section class="home-promo home-promo-featured">
-        <a href="/phone_accessories/products.php">
-            <img src="/phone_accessories/admin/home/newarrival.png" alt="All New PAS Earphone">
-            <div class="hover-overlay">
-                <span class="shop-now-text">Shop Now</span>
-            </div>
-        </a>
-    </section>
+    <?php foreach ($billboards as $billboard): 
+        if (empty($billboard['image_path']) || !billboard_image_exists($billboard['image_path'])) {
+            continue;
+        }
 
+        $image = $billboard['image_path'];
+        $link = get_billboard_link($billboard);
+        $alt_text = $billboard['title'] ?? ucfirst(str_replace('_', ' ', $billboard['name']));
+        $image_with_cache = add_cache_buster($image);
+        $button_text = trim($billboard['button_text'] ?? '') !== '' ? $billboard['button_text'] : 'Shop Now';
+    ?>
     <section class="home-promo home-promo-featured">
-        <a href="/phone_accessories/products.php">
-            <img src="/phone_accessories/admin/home/limitedoffer.png" alt="Limited Offer Rick and Morty Phone Case">
-            <div class="hover-overlay">
-                <span class="shop-now-text">Shop Now</span>
+        <a href="<?= e($link) ?>">
+            <img src="<?= e($image_with_cache) ?>" alt="<?= e($alt_text) ?>">
+            <div class="hover-overlay" <?php if ($billboard['description']): ?>style="background: rgba(0,0,0,0.8); flex-direction: column; padding: 40px; text-align: center;"<?php endif; ?>>
+                <?php if ($billboard['description']): ?>
+                    <?php if ($billboard['title']): ?>
+                    <h2 style="color: #fff; font-family: 'Georgia', serif; font-size: 36px; margin-bottom: 20px; line-height: 1.2;"><?= e($billboard['title']) ?></h2>
+                    <?php endif; ?>
+                    <p style="color: #eee; font-size: 18px; line-height: 1.6; max-width: 600px; margin-bottom: 30px;">
+                        <?= nl2br(e($billboard['description'])) ?>
+                    </p>
+                    <span class="shop-now-text"><?= e($button_text) ?></span>
+                <?php else: ?>
+                    <span class="shop-now-text"><?= e($button_text) ?></span>
+                <?php endif; ?>
             </div>
         </a>
     </section>
-
-    <section class="home-promo home-promo-featured">
-        <a href="/phone_accessories/products.php?category=77602862-66fb-11f1-927a-d8bbc1247427">
-            <img src="/phone_accessories/admin/home/nextsale.png" alt="National Audio Day Sale">
-            <div class="hover-overlay" style="background: rgba(0,0,0,0.8); flex-direction: column; padding: 40px; text-align: center;">
-                <h2 style="color: #fff; font-family: 'Georgia', serif; font-size: 36px; margin-bottom: 20px; line-height: 1.2;">NATIONAL AUDIO DAY CELEBRATION</h2>
-                <p style="color: #eee; font-size: 18px; line-height: 1.6; max-width: 600px; margin-bottom: 30px;">
-                    Join us next week (July 11-18) as we celebrate! We're offering a massive <strong style="color: #e74c3c; font-size: 24px;">15% OFF</strong> on all premium headphones, earbuds, and speakers. Upgrade your sound experience with the best deals of the season!
-                </p>
-                <span class="shop-now-text">PREVIEW DEALS</span>
-            </div>
-        </a>
-    </section>
+    <?php endforeach; ?>
 </div>
 
 <!-- Category Showcase Section -->
@@ -47,7 +116,7 @@ include 'includes/header.php';
     <div class="category-grid">
         <!-- All Accessories -->
         <div class="category-card category-card-featured">
-            <a href="/phone_accessories/products.php?category=77616608-66fb-11f1-927a-d8bbc1247427">
+            <a href="/phone_accessories/products.php">
                 <img src="/phone_accessories/admin/home/allacc.png" alt="All Accessories">
                 <div class="category-overlay">
                     <h3 class="category-title">All Accessories</h3>
@@ -59,7 +128,7 @@ include 'includes/header.php';
 
         <!-- Audio -->
         <div class="category-card category-card-featured">
-            <a href="/phone_accessories/products.php?category=77602862-66fb-11f1-927a-d8bbc1247427">
+            <a href="/phone_accessories/products.php<?= $audio_category_id !== '' ? '?category=' . e(urlencode($audio_category_id)) : '' ?>">
                 <img src="/phone_accessories/admin/home/audio.png" alt="Audio">
                 <div class="category-overlay">
                     <h3 class="category-title">Premium Audio</h3>
@@ -71,7 +140,7 @@ include 'includes/header.php';
 
         <!-- Cases -->
         <div class="category-card category-card-featured">
-            <a href="/phone_accessories/products.php?category=7761622f-66fb-11f1-927a-d8bbc1247427">
+            <a href="/phone_accessories/products.php<?= $case_category_id !== '' ? '?category=' . e(urlencode($case_category_id)) : '' ?>">
                 <img src="/phone_accessories/admin/home/case.png" alt="Cases">
                 <div class="category-overlay">
                     <h3 class="category-title">Phone Cases</h3>
@@ -83,7 +152,7 @@ include 'includes/header.php';
 
         <!-- Chargers -->
         <div class="category-card category-card-featured">
-            <a href="/phone_accessories/products.php?category=775a1df9-66fb-11f1-927a-d8bbc1247427">
+            <a href="/phone_accessories/products.php<?= $charger_category_id !== '' ? '?category=' . e(urlencode($charger_category_id)) : '' ?>">
                 <img src="/phone_accessories/admin/home/charger.png" alt="Chargers">
                 <div class="category-overlay">
                     <h3 class="category-title">Fast Charging</h3>
@@ -100,33 +169,11 @@ include 'includes/header.php';
     <div class="all-categories-container">
         <h2 class="all-categories-title">SHOP BY CATEGORIES</h2>
         <div class="categories-list">
-            <a href="/phone_accessories/products.php?category=77602862-66fb-11f1-927a-d8bbc1247427" class="category-link">
-                <span class="category-name">Audio Accessories</span>
-            </a>
-            <a href="/phone_accessories/products.php?category=77616608-66fb-11f1-927a-d8bbc1247427" class="category-link">
-                <span class="category-name">Cables</span>
-            </a>
-            <a href="/phone_accessories/products.php?category=77616608-66fb-11f1-927a-d8bbc1247427" class="category-link">
-                <span class="category-name">Car Accessories</span>
-            </a>
-            <a href="/phone_accessories/products.php?category=775a1df9-66fb-11f1-927a-d8bbc1247427" class="category-link">
-                <span class="category-name">Chargers</span>
-            </a>
-            <a href="/phone_accessories/products.php?category=7761622f-66fb-11f1-927a-d8bbc1247427" class="category-link">
-                <span class="category-name">Phone Cases</span>
-            </a>
-            <a href="/phone_accessories/products.php?category=77616608-66fb-11f1-927a-d8bbc1247427" class="category-link">
-                <span class="category-name">Phone Holders</span>
-            </a>
-            <a href="/phone_accessories/products.php?category=77602623-66fb-11f1-927a-d8bbc1247427" class="category-link">
-                <span class="category-name">Power Banks</span>
-            </a>
-            <a href="/phone_accessories/products.php?category=7761622f-66fb-11f1-927a-d8bbc1247427" class="category-link">
-                <span class="category-name">Screen Protectors</span>
-            </a>
-            <a href="/phone_accessories/products.php?category=77616608-66fb-11f1-927a-d8bbc1247427" class="category-link">
-                <span class="category-name">USB Hubs & Adapters</span>
-            </a>
+            <?php foreach ($home_categories as $category): ?>
+                <a href="/phone_accessories/products.php?category=<?= e(urlencode($category['category_id'])) ?>" class="category-link">
+                    <span class="category-name"><?= e($category['name']) ?></span>
+                </a>
+            <?php endforeach; ?>
         </div>
     </div>
 </section>
@@ -149,6 +196,7 @@ include 'includes/header.php';
                 $popular_products = $popular_stmt->fetchAll(PDO::FETCH_ASSOC);
                 
                 foreach ($popular_products as $product):
+                    $product = apply_promo_pricing($pdo, $product);
                     $stock_quantity = (int)$product['stock_quantity'];
             ?>
                     <div class="product-card-home">
@@ -173,7 +221,14 @@ include 'includes/header.php';
                             </div>
                             
                             <div class="product-footer-home">
-                                <span class="product-price">$<?= number_format((float)$product['base_price'], 2) ?></span>
+                                <span class="product-price">
+                                    <?php if ($product['has_promo']): ?>
+                                        <del style="color:#888; font-size: 12px; margin-right: 4px;"><?= format_money($product['original_price']) ?></del>
+                                        <?= format_money($product['promo_price']) ?>
+                                    <?php else: ?>
+                                        <?= format_money($product['base_price']) ?>
+                                    <?php endif; ?>
+                                </span>
                                 <span class="product-stock">
                                     <?= $stock_quantity > 0 ? $stock_quantity . ' in stock' : 'Out of stock' ?>
                                 </span>

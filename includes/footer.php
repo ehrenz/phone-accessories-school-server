@@ -45,6 +45,6 @@
         </div>
     </footer>
 
-    <script src="assets/js/main.js"></script>
+    <script src="/phone_accessories/assets/js/main.js"></script>
 </body>
 </html>

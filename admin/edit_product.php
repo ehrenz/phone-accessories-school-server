@@ -17,6 +17,26 @@ function admin_make_slug($text)
     return $text ?: 'product-' . time();
 }
 
+// Get existing series for a category
+function get_series_for_category($pdo, $category_id) {
+    try {
+        $stmt = $pdo->prepare("
+            SELECT DISTINCT series
+            FROM products
+            WHERE category_id = :category_id
+            AND series IS NOT NULL
+            AND series != ''
+            AND status = 'active'
+            ORDER BY series ASC
+        ");
+        $stmt->execute([':category_id' => $category_id]);
+        return $stmt->fetchAll(PDO::FETCH_COLUMN);
+    } catch (PDOException $e) {
+        error_log("Get Series Error: " . $e->getMessage());
+        return [];
+    }
+}
+
 $product_id = $_GET['id'] ?? '';
 $errors = [];
 $success_message = '';
@@ -35,6 +55,7 @@ try {
             p.name,
             p.slug,
             p.description,
+            p.series,
             p.base_price,
             p.status,
             c.name AS category_name,
@@ -90,8 +111,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $name = trim($_POST['name'] ?? '');
     $category_id = trim($_POST['category_id'] ?? '');
     $description = trim($_POST['description'] ?? '');
+    $series = trim($_POST['series'] ?? '');
     $base_price = trim($_POST['base_price'] ?? '');
     $status = $_POST['status'] ?? 'active';
+    
+    // Safety check for deletions
+    if ($status === 'deleted') {
+        $stmt = $pdo->prepare("SELECT COUNT(*) FROM order_items WHERE product_id = :id");
+        $stmt->execute([':id' => $product_id]);
+        if ((int)$stmt->fetchColumn() > 0) {
+            $status = 'inactive';
+            $success_message = 'Note: Status set to inactive instead of deleted due to order history.';
+        }
+    }
+    
     $stock_quantity = trim($_POST['stock_quantity'] ?? '');
     $low_stock_threshold = trim($_POST['low_stock_threshold'] ?? '');
     
@@ -127,6 +160,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($base_price === '' || !is_numeric($base_price) || (float) $base_price < 0) {
         $errors[] = 'Price must be a valid number.';
+    }
+
+    $series_length = function_exists('mb_strlen') ? mb_strlen($series, 'UTF-8') : strlen($series);
+    if ($series_length > 100) {
+        $errors[] = 'Series must be 100 characters or fewer.';
     }
 
     if ($stock_quantity === '' || !ctype_digit((string) $stock_quantity)) {
@@ -196,6 +234,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     name = :name,
                     slug = :slug,
                     description = :description,
+                    series = :series,
                     base_price = :base_price,
                     status = :status
                 WHERE product_id = :product_id
@@ -206,6 +245,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ':name' => $name,
                 ':slug' => $slug,
                 ':description' => $description,
+                ':series' => $series !== '' ? $series : null,
                 ':base_price' => (float) $base_price,
                 ':status' => $status,
                 ':product_id' => $product_id
@@ -342,6 +382,7 @@ try {
             p.name,
             p.slug,
             p.description,
+            p.series,
             p.base_price,
             p.status,
             c.name AS category_name,
@@ -437,6 +478,38 @@ include '../includes/header.php';
         <p>
             <label>Description</label>
             <textarea name="description" rows="5"><?= e($product['description']) ?></textarea>
+        </p>
+
+        <p>
+            <label>Series</label>
+            <div class="series-input-group">
+                <div class="series-option">
+                    <label>
+                        <input type="radio" name="series_mode" value="existing" <?= ($product['series'] ?? '') ? 'checked' : 'checked' ?>> 
+                        <span>Select Existing Series</span>
+                    </label>
+                    <select name="series_existing" id="series-existing-select">
+                        <option value="">-- No Series --</option>
+                    </select>
+                </div>
+
+                <div class="series-or">OR</div>
+
+                <div class="series-option">
+                    <label>
+                        <input type="radio" name="series_mode" value="new" <?= !($product['series'] ?? '') ? 'checked' : '' ?>> 
+                        <span>Enter New Series</span>
+                    </label>
+                    <input type="text" name="series_new" id="series-new-input" maxlength="100" value="<?= e($product['series'] ?? '') ?>" style="display: none;">
+                </div>
+            </div>
+            
+            <!-- Hidden field to hold the final series value -->
+            <input type="hidden" name="series" id="series-final-value" value="<?= e($product['series'] ?? '') ?>">
+
+            <small style="display: block; margin-top: 12px; color: #666; line-height: 1.4;">
+                Series is used to group similar products within the same category. For example, different phone models of the same phone case design can share the same series. Select an existing series or create a new one for this product.
+            </small>
         </p>
 
         <p>
@@ -577,6 +650,114 @@ include '../includes/header.php';
         if (row) {
             row.remove();
         }
+    }
+
+    // Series field handling
+    document.addEventListener('DOMContentLoaded', function() {
+        const categorySelect = document.querySelector('select[name="category_id"]');
+        const seriesExistingSelect = document.getElementById('series-existing-select');
+        const seriesNewInput = document.getElementById('series-new-input');
+        const seriesModeRadios = document.querySelectorAll('input[name="series_mode"]');
+        const seriesFinalValue = document.getElementById('series-final-value');
+        const form = document.querySelector('form');
+        const currentSeries = '<?= e($product['series'] ?? '') ?>';
+
+        // Update series dropdown when category changes
+        function updateSeriesDropdown() {
+            const categoryId = categorySelect.value;
+            
+            if (!categoryId) {
+                seriesExistingSelect.innerHTML = '<option value="">-- No Series --</option>';
+                seriesExistingSelect.disabled = true;
+                return;
+            }
+
+            seriesExistingSelect.disabled = true;
+            seriesExistingSelect.innerHTML = '<option value="">Loading...</option>';
+
+            fetch('../get_series_ajax.php', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                },
+                body: 'category_id=' + encodeURIComponent(categoryId)
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success && Array.isArray(data.series)) {
+                    let html = '<option value="">-- No Series --</option>';
+                    data.series.forEach(series => {
+                        const isSelected = series === currentSeries ? 'selected' : '';
+                        html += '<option value="' + escapeHtml(series) + '" ' + isSelected + '>' + escapeHtml(series) + '</option>';
+                    });
+                    seriesExistingSelect.innerHTML = html;
+                    seriesExistingSelect.disabled = false;
+                } else {
+                    seriesExistingSelect.innerHTML = '<option value="">-- No Series --</option>';
+                    seriesExistingSelect.disabled = false;
+                }
+            })
+            .catch(error => {
+                console.error('Error loading series:', error);
+                seriesExistingSelect.innerHTML = '<option value="">-- No Series --</option>';
+                seriesExistingSelect.disabled = false;
+            });
+        }
+
+        // Toggle series input fields based on selected mode
+        function updateSeriesModeUI() {
+            const selectedMode = document.querySelector('input[name="series_mode"]:checked').value;
+            
+            if (selectedMode === 'existing') {
+                seriesExistingSelect.style.display = 'block';
+                seriesNewInput.style.display = 'none';
+                seriesNewInput.value = '';
+            } else {
+                seriesExistingSelect.style.display = 'none';
+                seriesExistingSelect.value = '';
+                seriesNewInput.style.display = 'block';
+            }
+        }
+
+        // Set final series value before form submission
+        function updateFinalSeriesValue() {
+            const selectedMode = document.querySelector('input[name="series_mode"]:checked').value;
+            
+            if (selectedMode === 'existing') {
+                seriesFinalValue.value = seriesExistingSelect.value || '';
+            } else {
+                seriesFinalValue.value = seriesNewInput.value.trim() || '';
+            }
+        }
+
+        // Event listeners
+        if (categorySelect) {
+            categorySelect.addEventListener('change', updateSeriesDropdown);
+        }
+
+        seriesModeRadios.forEach(radio => {
+            radio.addEventListener('change', updateSeriesModeUI);
+        });
+
+        // Update series value before form submission
+        if (form) {
+            form.addEventListener('submit', updateFinalSeriesValue);
+        }
+
+        // Initialize on page load
+        updateSeriesDropdown();
+        updateSeriesModeUI();
+    });
+
+    function escapeHtml(text) {
+        const map = {
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#039;'
+        };
+        return text.replace(/[&<>"']/g, m => map[m]);
     }
 </script>
 

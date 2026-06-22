@@ -68,6 +68,30 @@ include '../includes/header.php';
 <div class="container">
     <h1>Manage Products</h1>
 
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <?php if (isset($_GET['error']) && $_GET['error'] === 'delete_failed'): ?>
+    <script>
+        Swal.fire({
+            icon: 'error',
+            title: 'Deletion Failed',
+            text: '<?= e($_GET['msg'] ?? 'The database could not delete this record.') ?>',
+            confirmButtonColor: '#d33'
+        });
+    </script>
+    <?php endif; ?>
+
+    <?php if (isset($_GET['deleted'])): ?>
+    <script>
+        Swal.fire({
+            icon: 'success',
+            title: 'Deleted!',
+            text: 'Product has been marked as deleted.',
+            timer: 2000,
+            showConfirmButton: false
+        });
+    </script>
+    <?php endif; ?>
+
     <p>
         <a href="add_product.php" class="btn btn-success">
             Add New Product
@@ -158,7 +182,7 @@ include '../includes/header.php';
                         <a href="edit_product.php?id=<?= e($product['product_id']) ?>">Edit</a>
                         |
                         <form method="POST" action="delete_product.php" style="display:inline;"
-                              onsubmit="return confirm('Are you sure you want to delete this product?');">
+                              onsubmit="return confirmDelete(this);">
                             <input type="hidden" name="csrf_token" value="<?= e($_SESSION['csrf_token']) ?>">
                             <input type="hidden" name="product_id" value="<?= e($product['product_id']) ?>">
                             <button type="submit" class="btn btn-danger" style="padding: 4px 8px;">
@@ -171,5 +195,24 @@ include '../includes/header.php';
         </table>
     <?php endif; ?>
 </div>
+
+<script>
+function confirmDelete(form) {
+    Swal.fire({
+        title: 'Delete Product?',
+        text: "This will mark the product as deleted.",
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#d33',
+        cancelButtonColor: '#aaa',
+        confirmButtonText: 'Yes, delete it!'
+    }).then((result) => {
+        if (result.isConfirmed) {
+            form.submit();
+        }
+    });
+    return false;
+}
+</script>
 
 <?php include '../includes/footer.php'; ?>

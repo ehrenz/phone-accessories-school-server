@@ -87,6 +87,15 @@ function expire_unpaid_orders($pdo) {
                 AND status IN ('pending', 'processing')
             ");
             $stmt->execute([':order_id' => $order_id]);
+
+            $stmt = $pdo->prepare("
+                UPDATE user_vouchers
+                SET is_used = 0,
+                    used_at = NULL,
+                    order_id_used = NULL
+                WHERE order_id_used = :order_id
+            ");
+            $stmt->execute([':order_id' => $order_id]);
         }
 
         $pdo->commit();

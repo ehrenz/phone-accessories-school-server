@@ -22,6 +22,8 @@ if ($product_id === '') {
 $errors = [];
 $product = null;
 $reviews = [];
+$attributes = [];
+$similar_products = [];
 $avg_rating = 0;
 $review_count = 0;
 
@@ -30,8 +32,10 @@ try {
     $stmt = $pdo->prepare("
         SELECT
             p.product_id,
+            p.category_id,
             p.name,
             p.description,
+            p.series,
             p.base_price,
             p.status,
             c.name AS category_name,
@@ -55,6 +59,8 @@ try {
         header('Location: products.php');
         exit;
     }
+
+    $product = apply_promo_pricing($pdo, $product);
 
     // Load rating summary
     $stmt = $pdo->prepare("
@@ -100,6 +106,37 @@ try {
     ");
     $stmt->execute([':product_id' => $product_id]);
     $attributes = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    $series = trim((string)($product['series'] ?? ''));
+    if ($series !== '') {
+        $stmt = $pdo->prepare("
+            SELECT
+                p.product_id,
+                p.category_id,
+                p.name,
+                p.base_price,
+                pi.url AS image_url
+            FROM products p
+            LEFT JOIN product_images pi
+                ON p.product_id = pi.product_id
+                AND pi.is_primary = 1
+            WHERE p.series = :series
+            AND p.category_id = :category_id
+            AND p.product_id != :product_id
+            AND p.status = 'active'
+            ORDER BY p.name ASC
+            LIMIT 4
+        ");
+        $stmt->execute([
+            ':series' => $series,
+            ':category_id' => $product['category_id'],
+            ':product_id' => $product_id
+        ]);
+        $similar_products = array_map(
+            fn($similar_product) => apply_promo_pricing($pdo, $similar_product),
+            $stmt->fetchAll(PDO::FETCH_ASSOC)
+        );
+    }
 
 } catch (PDOException $e) {
     error_log('Product Detail Error: ' . $e->getMessage());
@@ -151,7 +188,17 @@ include 'includes/header.php';
                 <?= e($product['category_name'] ?? 'No Category') ?>
             </p>
 
-            <h2 class="price"><?= format_money($product['base_price']) ?></h2>
+            <h2 class="price">
+                <?php if ($product['has_promo']): ?>
+                    <del style="color:#888; font-size: 20px; margin-right: 10px;"><?= format_money($product['original_price']) ?></del>
+                    <?= format_money($product['promo_price']) ?>
+                    <span style="font-size: 14px; color:#dc3545; margin-left: 8px;">
+                        <?= e($product['promo_discount_percent']) ?>% off
+                    </span>
+                <?php else: ?>
+                    <?= format_money($product['base_price']) ?>
+                <?php endif; ?>
+            </h2>
 
             <div style="margin: 15px 0;">
                 <?php if ($review_count > 0): ?>
@@ -231,6 +278,46 @@ include 'includes/header.php';
             <?php endif; ?>
         </div>
     </div>
+
+    <?php if (!empty($similar_products)): ?>
+        <section class="same-series-section">
+            <div class="same-series-heading">
+                <h2>Similar Products</h2>
+                <span><?= e($product['series']) ?></span>
+            </div>
+
+            <div class="same-series-grid">
+                <?php foreach ($similar_products as $similar_product): ?>
+                    <article class="same-series-card">
+                        <a href="product_detail.php?id=<?= e($similar_product['product_id']) ?>" class="same-series-image">
+                            <?php if (!empty($similar_product['image_url'])): ?>
+                                <img src="<?= e($similar_product['image_url']) ?>" alt="<?= e($similar_product['name']) ?>">
+                            <?php else: ?>
+                                <span>No image</span>
+                            <?php endif; ?>
+                        </a>
+
+                        <div class="same-series-body">
+                            <h3>
+                                <a href="product_detail.php?id=<?= e($similar_product['product_id']) ?>">
+                                    <?= e($similar_product['name']) ?>
+                                </a>
+                            </h3>
+
+                            <p class="price">
+                                <?php if ($similar_product['has_promo']): ?>
+                                    <del><?= format_money($similar_product['original_price']) ?></del>
+                                    <?= format_money($similar_product['promo_price']) ?>
+                                <?php else: ?>
+                                    <?= format_money($similar_product['base_price']) ?>
+                                <?php endif; ?>
+                            </p>
+                        </div>
+                    </article>
+                <?php endforeach; ?>
+            </div>
+        </section>
+    <?php endif; ?>
 
     <hr>
 

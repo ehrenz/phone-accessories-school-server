@@ -45,6 +45,7 @@ $is_checkout_page = isset($_SERVER['SCRIPT_NAME']) && str_ends_with($_SERVER['SC
                     <a href="/phone_accessories/products.php">PRODUCTS</a>
                     <a href="/phone_accessories/cart.php">CART</a>
                     <?php if ($is_logged_in): ?>
+                        <a href="/phone_accessories/orders.php">ORDERS</a>
                         <a href="/phone_accessories/profile.php">PROFILE</a>
                         <a href="/phone_accessories/logout.php" data-logout-open>LOGOUT</a>
                     <?php else: ?>

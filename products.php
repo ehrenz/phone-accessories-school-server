@@ -80,6 +80,11 @@ try {
     $stmt->execute($params);
     $products = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
+    foreach ($products as &$product) {
+        $product = apply_promo_pricing($pdo, $product);
+    }
+    unset($product);
+
 } catch (PDOException $e) {
     error_log("Products Fetch Error: " . $e->getMessage());
     $error_message = "Unable to load products at this time. Please try again later.";
@@ -114,7 +119,7 @@ if ($search_query !== '') {
 
                 <div>
                     <label>Category</label>
-                    <select name="category">
+                    <select name="category" onchange="this.form.submit()">
                         <option value="">All Categories</option>
                         <?php foreach ($categories as $cat): ?>
                             <option value="<?= e($cat['category_id']) ?>" <?= $category_id === $cat['category_id'] ? 'selected' : '' ?>>
@@ -182,7 +187,14 @@ if ($search_query !== '') {
                             <div>
                                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
                                     <?php $stock_quantity = (int)$product['stock_quantity']; ?>
-                                    <span class="price">$<?= number_format((float)$product['base_price'], 2) ?></span>
+                                    <span class="price">
+                                        <?php if ($product['has_promo']): ?>
+                                            <del style="color:#888; font-size: 13px; margin-right: 6px;"><?= format_money($product['original_price']) ?></del>
+                                            <?= format_money($product['promo_price']) ?>
+                                        <?php else: ?>
+                                            <?= format_money($product['base_price']) ?>
+                                        <?php endif; ?>
+                                    </span>
                                     <span class="<?= $stock_quantity > 0 ? 'stock-ok' : 'stock-low' ?>" style="font-size: 11px; font-weight: bold;">
                                         <?= $stock_quantity > 0 ? $stock_quantity . ' in stock' : 'Out of stock' ?>
                                     </span>

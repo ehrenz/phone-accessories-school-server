@@ -19,21 +19,27 @@ if ($product_id === '') {
 }
 
 try {
-    $stmt = $pdo->prepare("
-        UPDATE products
-        SET status = 'deleted'
-        WHERE product_id = :product_id
-    ");
+    // Safety Check: If product is in any orders, do not delete permanently
+    $stmt = $pdo->prepare("SELECT COUNT(*) FROM order_items WHERE product_id = :id");
+    $stmt->execute([':id' => $product_id]);
+    $order_count = (int)$stmt->fetchColumn();
 
-    $stmt->execute([
-        ':product_id' => $product_id
-    ]);
-
-    header('Location: products.php?deleted=1');
+    if ($order_count > 0) {
+        // Soft delete/deactivate if it has history
+        $stmt = $pdo->prepare("UPDATE products SET status = 'inactive' WHERE product_id = :id");
+        $stmt->execute([':id' => $product_id]);
+        header('Location: products.php?msg=' . urlencode('Product marked as inactive because it has order history.'));
+    } else {
+        // Safe to soft delete as "deleted" (current pattern) or permanent if preferred.
+        // The project currently uses status='deleted' to hide from admin list as well.
+        $stmt = $pdo->prepare("UPDATE products SET status = 'deleted' WHERE product_id = :id");
+        $stmt->execute([':id' => $product_id]);
+        header('Location: products.php?deleted=1');
+    }
     exit;
 
 } catch (PDOException $e) {
     error_log('Delete Product Error: ' . $e->getMessage());
-    header('Location: products.php?error=delete_failed');
+    header('Location: products.php?error=delete_failed&msg=' . urlencode($e->getMessage()));
     exit;
 }

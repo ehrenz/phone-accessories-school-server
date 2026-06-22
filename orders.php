@@ -142,18 +142,9 @@ include 'includes/header.php';
                         <?php if ($order['status'] === 'shipped'): ?>
                             <br><br>
 
-                            <form method="POST" action="finish_order.php"
-                                onsubmit="return confirm('Confirm that you received this order?');">
-                                <?php if (isset($_SESSION['csrf_token'])): ?>
-                                    <input type="hidden" name="csrf_token" value="<?= e($_SESSION['csrf_token']) ?>">
-                                <?php endif; ?>
-
-                                <input type="hidden" name="order_id" value="<?= e($order['order_id']) ?>">
-
-                                <button type="submit" class="btn btn-success" style="font-size: 12px; padding: 6px 10px;">
-                                    Finish Order
-                                </button>
-                            </form>
+                            <button type="button" class="btn btn-success" data-finish-order-open data-order-id="<?= e($order['order_id']) ?>" style="font-size: 12px; padding: 6px 10px;">
+                                Finish Order
+                            </button>
                         <?php endif; ?>
                         <?php if ($order['status'] === 'completed'): ?>
                             <br><br>
@@ -177,5 +168,101 @@ include 'includes/header.php';
 
     <?php endif; ?>
 </div>
+
+<div class="finish-order-modal" id="finish-order-modal" aria-hidden="true">
+    <div class="finish-order-panel" role="dialog" aria-modal="true" aria-labelledby="finish-order-title">
+        <h2 id="finish-order-title">Finish Order?</h2>
+        <p>Confirm that you have received this order. After this, you can write a review.</p>
+
+        <form method="POST" action="finish_order.php" id="finish-order-form">
+            <?php if (isset($_SESSION['csrf_token'])): ?>
+                <input type="hidden" name="csrf_token" value="<?= e($_SESSION['csrf_token']) ?>">
+            <?php endif; ?>
+            <input type="hidden" name="order_id" id="finish-order-id" value="">
+
+            <div class="finish-order-actions">
+                <button type="submit" class="btn btn-success">Finish Order</button>
+                <button type="button" class="btn btn-secondary" data-finish-order-close>Cancel</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<style>
+    .finish-order-modal {
+        align-items: center;
+        background: rgba(0, 0, 0, 0.55);
+        display: none;
+        inset: 0;
+        justify-content: center;
+        padding: 20px;
+        position: fixed;
+        z-index: 10000;
+    }
+
+    .finish-order-modal.is-open {
+        display: flex;
+    }
+
+    .finish-order-panel {
+        background: #fff;
+        border: 1px solid #111;
+        max-width: 420px;
+        padding: 26px;
+        width: 100%;
+    }
+
+    .finish-order-panel h2 {
+        margin: 0 0 10px;
+    }
+
+    .finish-order-panel p {
+        color: #555;
+        line-height: 1.5;
+        margin: 0 0 22px;
+    }
+
+    .finish-order-actions {
+        display: flex;
+        gap: 10px;
+        justify-content: flex-end;
+    }
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const modal = document.getElementById('finish-order-modal');
+    const orderInput = document.getElementById('finish-order-id');
+
+    function openFinishModal(orderId) {
+        orderInput.value = orderId;
+        modal.classList.add('is-open');
+        modal.setAttribute('aria-hidden', 'false');
+    }
+
+    function closeFinishModal() {
+        modal.classList.remove('is-open');
+        modal.setAttribute('aria-hidden', 'true');
+        orderInput.value = '';
+    }
+
+    document.addEventListener('click', function (event) {
+        const openButton = event.target.closest('[data-finish-order-open]');
+        if (openButton) {
+            openFinishModal(openButton.dataset.orderId || '');
+        }
+
+        if (event.target.closest('[data-finish-order-close]') || event.target === modal) {
+            closeFinishModal();
+        }
+    });
+
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && modal.classList.contains('is-open')) {
+            closeFinishModal();
+        }
+    });
+});
+</script>
 
 <?php include 'includes/footer.php'; ?>

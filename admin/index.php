@@ -23,6 +23,16 @@ include '../includes/header.php';
             <strong>Category Management</strong>
         </a>
 
+        <a href="billboards.php" class="admin-action-card">
+            <span>Billboards</span>
+            <strong>Billboard Management</strong>
+        </a>
+
+        <a href="promos.php" class="admin-action-card">
+            <span>Promos</span>
+            <strong>Promo Management</strong>
+        </a>
+
         <a href="inventory.php" class="admin-action-card">
             <span>Inventory</span>
             <strong>Inventory Warnings</strong>
@@ -41,6 +51,11 @@ include '../includes/header.php';
         <a href="users.php" class="admin-action-card">
             <span>Users</span>
             <strong>Customer Management</strong>
+        </a>
+
+        <a href="database.php" class="admin-action-card admin-action-card-database">
+            <span>Database Utility</span>
+            <strong>Database Management</strong>
         </a>
 
         <a href="../index.php" class="admin-action-card admin-action-card-muted">

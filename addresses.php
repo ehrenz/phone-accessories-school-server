@@ -155,9 +155,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if ($addr && $addr['is_default'] == 1) {
                         $errors[] = "You cannot delete your default address. Please set another address as default first.";
                     } else {
-                        $delete_stmt = $pdo->prepare("DELETE FROM addresses WHERE address_id = :address_id AND user_id = :user_id");
-                        $delete_stmt->execute([':address_id' => $address_id, ':user_id' => $user_id]);
-                        $success_message = "Address deleted successfully!";
+                        // Safety check: is it linked to orders?
+                        $order_check = $pdo->prepare("SELECT COUNT(*) FROM orders WHERE address_id = :address_id");
+                        $order_check->execute([':address_id' => $address_id]);
+                        if ((int)$order_check->fetchColumn() > 0) {
+                             $errors[] = "This address cannot be deleted because it was used in past orders. You can keep it as historical data.";
+                        } else {
+                            $delete_stmt = $pdo->prepare("DELETE FROM addresses WHERE address_id = :address_id AND user_id = :user_id");
+                            $delete_stmt->execute([':address_id' => $address_id, ':user_id' => $user_id]);
+                            $success_message = "Address deleted successfully!";
+                        }
                     }
                 } catch (PDOException $e) {
                     error_log("Address Delete Error: " . $e->getMessage());

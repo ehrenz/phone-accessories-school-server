@@ -24,7 +24,7 @@ $user_id = $_SESSION['user_id'];
 $address_id = $_POST['address_id'] ?? '';
 $delivery_method = $_POST['delivery_method'] ?? 'standard';
 $payment_method = $_POST['payment_method'] ?? 'cash_on_delivery';
-$coupon_code = trim($_POST['coupon_code'] ?? '');
+$voucher_count = isset($_POST['voucher_count']) ? (int)$_POST['voucher_count'] : 0;
 
 try {
     $pdo->beginTransaction();
@@ -82,6 +82,7 @@ try {
             ci.cart_item_id,
             ci.product_id,
             ci.quantity,
+            p.category_id,
             p.name,
             p.base_price,
             p.status,
@@ -100,6 +101,13 @@ try {
         throw new Exception('Cart is empty.');
     }
 
+    foreach ($cart_items as &$item) {
+        $item = apply_promo_pricing($pdo, $item);
+        $item['unit_price'] = $item['promo_price'];
+        $item['line_total'] = (float)$item['unit_price'] * (int)$item['quantity'];
+    }
+    unset($item);
+
     $subtotal = 0;
 
     foreach ($cart_items as $item) {
@@ -115,42 +123,18 @@ try {
             throw new Exception($item['name'] . ' does not have enough stock.');
         }
 
-        $subtotal += (float)$item['base_price'] * (int)$item['quantity'];
+        $subtotal += (float)$item['line_total'];
     }
 
-    // Coupon handling
+    // Loyalty voucher handling
     $coupon_id = null;
-    $discount = 0;
+    $voucher_result = calculate_voucher_discount($pdo, $user_id, $subtotal, $voucher_count);
 
-    if ($coupon_code !== '') {
-        $stmt = $pdo->prepare("
-            SELECT *
-            FROM coupons
-            WHERE code = :code
-            AND active = 1
-            AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP)
-            LIMIT 1
-        ");
-        $stmt->execute([':code' => $coupon_code]);
-        $coupon = $stmt->fetch(PDO::FETCH_ASSOC);
-
-        if (!$coupon) {
-            throw new Exception('Invalid or expired coupon.');
-        }
-
-        $coupon_id = $coupon['coupon_id'];
-
-        if ($coupon['discount_type'] === 'percent') {
-            $discount = $subtotal * ((float)$coupon['discount_value'] / 100);
-        } else {
-            $discount = (float)$coupon['discount_value'];
-        }
-
-        if ($discount > $subtotal) {
-            $discount = $subtotal;
-        }
+    if ($voucher_result['error'] !== '') {
+        throw new Exception($voucher_result['error']);
     }
 
+    $discount = $voucher_result['amount'];
     $total = $subtotal - $discount;
 
     // Simple payment timeout logic
@@ -204,8 +188,44 @@ try {
         ':subtotal' => $subtotal,
         ':discount' => $discount,
         ':total' => $total,
-        ':payment_expired_at' => $payment_expired_at
+            ':payment_expired_at' => $payment_expired_at
     ]);
+
+    if ((int)$voucher_result['count'] > 0) {
+        $stmt = $pdo->prepare("
+            SELECT voucher_id
+            FROM user_vouchers
+            WHERE user_id = :user_id
+            AND is_used = 0
+            ORDER BY created_at ASC
+            LIMIT " . (int)$voucher_result['count'] . "
+            FOR UPDATE
+        ");
+        $stmt->execute([':user_id' => $user_id]);
+        $selected_vouchers = $stmt->fetchAll(PDO::FETCH_COLUMN);
+
+        if (count($selected_vouchers) !== (int)$voucher_result['count']) {
+            throw new Exception('Unable to reserve selected vouchers.');
+        }
+
+        $stmt = $pdo->prepare("
+            UPDATE user_vouchers
+            SET is_used = 1,
+                used_at = CURRENT_TIMESTAMP,
+                order_id_used = :order_id
+            WHERE voucher_id = :voucher_id
+            AND user_id = :user_id
+            AND is_used = 0
+        ");
+
+        foreach ($selected_vouchers as $voucher_id) {
+            $stmt->execute([
+                ':order_id' => $order_id,
+                ':voucher_id' => $voucher_id,
+                ':user_id' => $user_id
+            ]);
+        }
+    }
 
     // Insert order items and reduce inventory
     foreach ($cart_items as $item) {
@@ -232,7 +252,7 @@ try {
             ':order_id' => $order_id,
             ':product_id' => $item['product_id'],
             ':quantity' => $item['quantity'],
-            ':unit_price' => $item['base_price']
+            ':unit_price' => $item['unit_price']
         ]);
 
         $stmt = $pdo->prepare("

@@ -203,6 +203,7 @@ CREATE TABLE `products` (
   `name` varchar(255) NOT NULL,
   `slug` varchar(255) DEFAULT NULL,
   `description` varchar(255) DEFAULT NULL,
+  `series` varchar(100) DEFAULT NULL,
   `base_price` double NOT NULL,
   `status` varchar(255) DEFAULT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp()
@@ -640,6 +641,35 @@ ALTER TABLE `reviews`
 --
 ALTER TABLE `users`
   ADD CONSTRAINT `users_ibfk_1` FOREIGN KEY (`updated_by`) REFERENCES `users` (`user_id`);
+
+-- --------------------------------------------------------
+
+--
+-- 資料表結構 `billboards`
+--
+
+CREATE TABLE `billboards` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `name` VARCHAR(50) NOT NULL UNIQUE,
+  `title` VARCHAR(255),
+  `description` TEXT,
+  `button_text` VARCHAR(50) NULL,
+  `image_path` VARCHAR(255),
+  `link_type` ENUM('product', 'category', 'none') DEFAULT 'none',
+  `product_id` VARCHAR(36) NULL,
+  `category_id` VARCHAR(36) NULL,
+  `active` TINYINT(1) DEFAULT 1,
+  `sort_order` INT NOT NULL DEFAULT 0,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (`product_id`) REFERENCES `products` (`product_id`),
+  FOREIGN KEY (`category_id`) REFERENCES `categories` (`category_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- 傾印資料表的資料 `billboards`
+--
+
+-- Billboards are managed from the admin area.
 COMMIT;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;

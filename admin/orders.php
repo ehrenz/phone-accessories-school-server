@@ -115,6 +115,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         i.updated_at = CURRENT_TIMESTAMP
                 ");
                 $stmt->execute([':order_id' => $order_id]);
+
+                $stmt = $pdo->prepare("
+                    UPDATE user_vouchers
+                    SET is_used = 0,
+                        used_at = NULL,
+                        order_id_used = NULL
+                    WHERE order_id_used = :order_id
+                ");
+                $stmt->execute([':order_id' => $order_id]);
             }
 
             $stmt = $pdo->prepare("

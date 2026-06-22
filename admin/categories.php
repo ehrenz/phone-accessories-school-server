@@ -239,25 +239,34 @@ include '../includes/header.php';
 <div class="container">
     <h1>Category Management</h1>
 
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    
+    <?php if ($success_message): ?>
+    <script>
+        Swal.fire({
+            icon: 'success',
+            title: 'Success',
+            text: '<?= e($success_message) ?>',
+            timer: 2000,
+            showConfirmButton: false
+        });
+    </script>
+    <?php endif; ?>
+
+    <?php if (!empty($errors)): ?>
+        <script>
+            Swal.fire({
+                icon: 'error',
+                title: 'Error',
+                html: '<ul><?php foreach($errors as $err): ?><li><?= e($err) ?></li><?php endforeach; ?></ul>',
+                confirmButtonColor: '#d33'
+            });
+        </script>
+    <?php endif; ?>
+
     <p style="color:#666;">
         Categories are used to organize products, such as Phone Cases, Chargers, Cables, and Power Banks.
     </p>
-
-    <?php if (!empty($errors)): ?>
-        <div class="error">
-            <ul>
-                <?php foreach ($errors as $error): ?>
-                    <li><?= e($error) ?></li>
-                <?php endforeach; ?>
-            </ul>
-        </div>
-    <?php endif; ?>
-
-    <?php if ($success_message !== ''): ?>
-        <div class="success">
-            <?= e($success_message) ?>
-        </div>
-    <?php endif; ?>
 
     <div class="filter-box">
         <h2>Add Category</h2>

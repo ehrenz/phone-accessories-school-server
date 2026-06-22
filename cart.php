@@ -82,36 +82,9 @@ try {
         ]);
     }
 
-    // Fetch cart using database view
-    $stmt = $pdo->prepare("
-        SELECT *
-        FROM v_cart_items
-        WHERE cart_id = :cart_id
-        AND saved_for_later = 0
-        ORDER BY name ASC
-    ");
-    $stmt->execute([':cart_id' => $cart_id]);
-    $cart_items = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-    $stmt = $pdo->prepare("
-    SELECT *
-    FROM v_cart_items
-    WHERE cart_id = :cart_id
-    AND saved_for_later = 1
-    ORDER BY name ASC
-    ");
-    $stmt->execute([':cart_id' => $cart_id]);
-    $saved_items = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-    // Calculate cart total using SQL aggregation
-    $stmt = $pdo->prepare("
-        SELECT COALESCE(SUM(quantity * base_price), 0) AS subtotal
-        FROM v_cart_items
-        WHERE cart_id = :cart_id
-        AND saved_for_later = 0
-    ");
-    $stmt->execute([':cart_id' => $cart_id]);
-    $subtotal = (float) $stmt->fetchColumn();
+    $cart_items = get_cart_items_with_promo_pricing($pdo, $cart_id, 0);
+    $saved_items = get_cart_items_with_promo_pricing($pdo, $cart_id, 1);
+    $subtotal = calculate_cart_subtotal($cart_items);
 
 } catch (PDOException $e) {
     error_log('Cart Page Error: ' . $e->getMessage());
@@ -179,7 +152,14 @@ include 'includes/header.php';
                         <?php endif; ?>
                     </td>
 
-                    <td><?= format_money($item['base_price']) ?></td>
+                    <td>
+                        <?php if ($item['has_promo']): ?>
+                            <del style="color:#888; display:block;"><?= format_money($item['original_price']) ?></del>
+                            <strong><?= format_money($item['promo_price']) ?></strong>
+                        <?php else: ?>
+                            <?= format_money($item['base_price']) ?>
+                        <?php endif; ?>
+                    </td>
 
                     <td>
                         <?php if ((int) $item['stock_quantity'] <= 0): ?>
@@ -320,7 +300,14 @@ include 'includes/header.php';
                     <strong><?= e($item['name']) ?></strong>
                 </td>
 
-                <td><?= format_money($item['base_price']) ?></td>
+                <td>
+                    <?php if ($item['has_promo']): ?>
+                        <del style="color:#888; display:block;"><?= format_money($item['original_price']) ?></del>
+                        <strong><?= format_money($item['promo_price']) ?></strong>
+                    <?php else: ?>
+                        <?= format_money($item['base_price']) ?>
+                    <?php endif; ?>
+                </td>
 
                 <td><?= e($item['stock_quantity']) ?></td>
 
