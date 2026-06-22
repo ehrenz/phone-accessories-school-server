@@ -111,6 +111,12 @@ $charger_category_id = find_category_id_by_name($home_categories, 'Chargers');
     <?php endforeach; ?>
 </div>
 
+<!-- Introduction Section -->
+<section class="home-intro-section">
+    <h2 class="home-intro-title">FIND YOUR ESSENTIALS</h2>
+    <p class="home-intro-subtitle">Everything you need to stay connected, protected, and powered throughout the day.</p>
+</section>
+
 <!-- Category Showcase Section -->
 <section class="category-showcase">
     <div class="category-grid">
