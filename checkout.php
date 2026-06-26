@@ -290,16 +290,68 @@ include 'includes/header.php';
             <h2>Payment Method</h2>
 
             <div class="form-row">
-                <select name="payment_method">
+                <select name="payment_method" id="payment-method-select" onchange="toggleCreditCardFields()">
                     <option value="cash_on_delivery">Cash on Delivery</option>
                     <option value="bank_transfer">Bank Transfer</option>
+                    <option value="credit_card">Credit Card</option>
                 </select>
             </div>
 
-            <button type="submit" class="btn btn-success">
+            <div id="credit-card-fields" class="card" style="display: none; margin-top: 15px; padding: 20px; max-width: 450px; background-color: #fcfcfc; border: 1px solid #ddd; border-radius: 4px;">
+                <h3 style="margin-top: 0; color: #333;">Credit Card Information</h3>
+
+                <div class="form-row" style="margin-bottom: 15px;">
+                    <label style="display: block; margin-bottom: 5px; font-weight: bold;">Cardholder Name</label>
+                    <input type="text" name="card_name" id="card_name" placeholder="" style="width: 100%; padding: 8px; box-sizing: border-box;">
+                </div>
+
+                <div class="form-row" style="margin-bottom: 15px;">
+                    <label style="display: block; margin-bottom: 5px; font-weight: bold;">Card Number</label>
+                    <input type="text" name="card_number" id="card_number" placeholder="xxxx xxxx xxxx xxxx" maxlength="19" style="width: 100%; padding: 8px; box-sizing: border-box;">
+                </div>
+
+                <div style="display: flex; gap: 15px;">
+                    <div class="form-row" style="flex: 1;">
+                        <label style="display: block; margin-bottom: 5px; font-weight: bold;">Expiration Date</label>
+                        <input type="text" name="card_expiry" id="card_expiry" placeholder="MM/YY" maxlength="5" style="width: 100%; padding: 8px; box-sizing: border-box;">
+                    </div>
+                    <div class="form-row" style="flex: 1;">
+                        <label style="display: block; margin-bottom: 5px; font-weight: bold;">CVV</label>
+                        <input type="password" name="card_cvv" id="card_cvv" placeholder="xxx" maxlength="3" style="width: 100%; padding: 8px; box-sizing: border-box;">
+                    </div>
+                </div>
+            </div>
+
+            <script>
+            function toggleCreditCardFields() {
+                const select = document.getElementById('payment-method-select');
+                const fieldsBlock = document.getElementById('credit-card-fields');
+
+                const cardName = document.getElementById('card_name');
+                const cardNumber = document.getElementById('card_number');
+                const cardExpiry = document.getElementById('card_expiry');
+                const cardCvv = document.getElementById('card_cvv');
+
+                if (select.value === 'credit_card') {
+                    fieldsBlock.style.display = 'block';
+                    cardName.required = true;
+                    cardNumber.required = true;
+                    cardExpiry.required = true;
+                    cardCvv.required = true;
+                } else {
+                    fieldsBlock.style.display = 'none';
+                    cardName.required = false;
+                    cardNumber.required = false;
+                    cardExpiry.required = false;
+                    cardCvv.required = false;
+                }
+            }
+            </script>
+
+            <button type="submit" class="btn btn-success" style="margin-top: 20px;">
                 Place Order
             </button>
-        </form>
+            </form>
 
     <?php endif; ?>
 </div>

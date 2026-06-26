@@ -29,7 +29,6 @@ $voucher_count = isset($_POST['voucher_count']) ? (int)$_POST['voucher_count'] :
 try {
     $pdo->beginTransaction();
 
-    // Get user cart
     $stmt = $pdo->prepare("
         SELECT cart_id
         FROM carts
@@ -45,7 +44,6 @@ try {
 
     $cart_id = $cart['cart_id'];
 
-    // Validate selected saved address
     if ($address_id === '') {
         throw new Exception('Please select a shipping address.');
     }
@@ -67,16 +65,14 @@ try {
         throw new Exception('Invalid shipping address.');
     }
 
-    // Validate delivery and payment
     if (!in_array($delivery_method, ['standard', 'pickup'])) {
         throw new Exception('Invalid delivery method.');
     }
 
-    if (!in_array($payment_method, ['cash_on_delivery', 'bank_transfer'])) {
+    if (!in_array($payment_method, ['cash_on_delivery', 'bank_transfer', 'credit_card'])) {
         throw new Exception('Invalid payment method.');
     }
 
-    // Lock cart and inventory rows during order processing
     $stmt = $pdo->prepare("
         SELECT 
             ci.cart_item_id,
@@ -109,7 +105,6 @@ try {
     unset($item);
 
     $subtotal = 0;
-
     foreach ($cart_items as $item) {
         if ($item['status'] !== 'active') {
             throw new Exception($item['name'] . ' is not available.');
@@ -126,7 +121,6 @@ try {
         $subtotal += (float)$item['line_total'];
     }
 
-    // Loyalty voucher handling
     $coupon_id = null;
     $voucher_result = calculate_voucher_discount($pdo, $user_id, $subtotal, $voucher_count);
 
@@ -137,16 +131,34 @@ try {
     $discount = $voucher_result['amount'];
     $total = $subtotal - $discount;
 
-    // Simple payment timeout logic
-    // Cash on Delivery does not expire.
-    // Bank Transfer expires after 24 hours.
     $payment_expired_at = null;
-
     if ($payment_method === 'bank_transfer') {
         $payment_expired_at = date('Y-m-d H:i:s', strtotime('+24 hours'));
     }
 
-    // Create order
+    $payment_status = 'pending'; 
+    $transaction_id = null;
+    $paid_at = null;
+    $order_status = 'pending';
+
+    if ($payment_method === 'credit_card') {
+        $card_name = $_POST['card_name'] ?? '';
+        $card_number = $_POST['card_number'] ?? '';
+        $card_expiry = $_POST['card_expiry'] ?? '';
+        $card_cvv = $_POST['card_cvv'] ?? '';
+
+        $clean_card_num = preg_replace('/\s+/', '', $card_number);
+        
+        if (strlen($clean_card_num) >= 15 && strlen($card_cvv) === 3) {
+            $payment_status = 'completed';
+            $transaction_id = 'TXN-' . strtoupper(substr(md5(uniqid()), 0, 12));
+            $paid_at = date('Y-m-d H:i:s'); 
+            $order_status = 'paid';
+        } else {
+            throw new Exception('Invalid credit card details entered.');
+        }
+    }
+
     $order_id = uuidv4();
 
     $stmt = $pdo->prepare("
@@ -170,7 +182,7 @@ try {
             :user_id,
             :address_id,
             :coupon_id,
-            'pending',
+            :status,
             :delivery_method,
             :subtotal,
             :discount,
@@ -184,11 +196,12 @@ try {
         ':user_id' => $user_id,
         ':address_id' => $address_id,
         ':coupon_id' => $coupon_id,
+        ':status' => $order_status,
         ':delivery_method' => $delivery_method,
         ':subtotal' => $subtotal,
         ':discount' => $discount,
         ':total' => $total,
-            ':payment_expired_at' => $payment_expired_at
+        ':payment_expired_at' => $payment_expired_at
     ]);
 
     if ((int)$voucher_result['count'] > 0) {
@@ -227,7 +240,6 @@ try {
         }
     }
 
-    // Insert order items and reduce inventory
     foreach ($cart_items as $item) {
         $stmt = $pdo->prepare("
             INSERT INTO order_items
@@ -272,7 +284,6 @@ try {
         }
     }
 
-    // Create payment record
     $payment_id = uuidv4();
 
     $stmt = $pdo->prepare("
@@ -293,10 +304,10 @@ try {
             :payment_id,
             :order_id,
             :payment_method,
-            'pending',
+            :payment_status,
             :amount,
-            NULL,
-            NULL,
+            :transaction_id,
+            :paid_at,
             0,
             NULL
         )
@@ -305,10 +316,12 @@ try {
         ':payment_id' => $payment_id,
         ':order_id' => $order_id,
         ':payment_method' => $payment_method,
-        ':amount' => $total
+        ':payment_status' => $payment_status,
+        ':amount' => $total,
+        ':transaction_id' => $transaction_id,
+        ':paid_at' => $paid_at
     ]);
 
-    // Clear cart
     $stmt = $pdo->prepare("
         DELETE FROM cart_items
         WHERE cart_id = :cart_id
